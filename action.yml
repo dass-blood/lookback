@@ -1,0 +1,39 @@
+name: lookback
+description: Checks the Blood release a repository pins against measured compiler and library bugs.
+author: Jacer Omri
+
+inputs:
+  path:
+    description: Project folder.
+    default: "."
+  version:
+    description: Blood release to check instead of the pinned one, as X.Y.Z.
+    default: ""
+  fail-on:
+    description: Fail on advisories of this severity or worse (low, medium, high, critical). Empty only reports.
+    default: ""
+  hits-only:
+    description: With fail-on, count only advisories whose source pattern matches.
+    default: "false"
+  ignore:
+    description: Advisory IDs to leave out, separated by spaces.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: lookback check
+      shell: bash
+      env:
+        LOOKBACK_PATH: ${{ inputs.path }}
+        LOOKBACK_VERSION: ${{ inputs.version }}
+        LOOKBACK_FAIL_ON: ${{ inputs.fail-on }}
+        LOOKBACK_HITS_ONLY: ${{ inputs.hits-only }}
+        LOOKBACK_IGNORE: ${{ inputs.ignore }}
+      run: |
+        args=(check "$LOOKBACK_PATH")
+        if [ -n "$LOOKBACK_VERSION" ]; then args+=(--version "$LOOKBACK_VERSION"); fi
+        if [ -n "$LOOKBACK_FAIL_ON" ]; then args+=(--fail-on "$LOOKBACK_FAIL_ON"); fi
+        if [ "$LOOKBACK_HITS_ONLY" = "true" ]; then args+=(--hits-only); fi
+        for id in $LOOKBACK_IGNORE; do args+=(--ignore "$id"); done
+        python3 "$GITHUB_ACTION_PATH/bin/lookback" "${args[@]}"

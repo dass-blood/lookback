@@ -1,0 +1,174 @@
+# lookback
+
+Known bugs in [Blood](https://github.com/anomalyco/blood) releases, each with a small program that shows it, and a CLI that tells you which ones apply to the release you pin.
+
+Blood ships a release almost every day, and some of its bugs are silent: the program compiles and returns the wrong value. The issue tracker says when a bug was reported and closed. It doesn't say which releases have it. lookback runs a repro on every release and records what happened.
+
+```
+$ lookback diff 0.0.23 0.0.24
+Blood 0.0.23 -> 0.0.24
+
+Fixed: 4
+  LB-05243  critical  data-loss     Prints go into the first opened file when stdout is closed
+  LB-05233  high      data-loss     merge_lines_3way applies an edit made on both sides twice
+  LB-05942  high      miscompile    Inclusive slices compute hi + 1 in the index type
+  LB-05944  medium    miscompile    `.len` on an indexed fixed array skips the bounds check
+
+Introduced: 4
+  LB-08021  medium    regression    A `?` temporary in a loop is refused when the callee stores it twice
+  LB-08305  medium    regression    A closure called twice in the block of an @inline helper is refused
+  LB-08418  medium    regression    Reading a field of `option ?? Default {}` is refused
+  LB-09133  medium    regression    A moved Vec edited through a helper and reassigned is refused
+
+Still affected: 16
+  ...
+```
+
+## Install
+
+You need Python 3.11 or newer. There are no other dependencies.
+
+```sh
+git clone https://github.com/dass-blood/lookback
+lookback/bin/lookback list
+```
+
+lookback is written in Python so that it doesn't depend on the compiler it checks.
+
+## Commands
+
+### check
+
+```sh
+lookback check                    # the project in this folder
+lookback check path/to/project
+lookback check --version 0.0.25   # no project needed
+```
+
+The release comes from `toolchain:` in `workspace.blood` or `package.blood`. Without a pin, it comes from the release tag of Blood's own packages in `package.lock`. For each advisory that applies you get the severity, the issue, a workaround, and the release that fixes it if there is one.
+
+Bugs in packages such as `sql` or `diff` are listed only if the project uses the package, and are looked up by the release the lock file has for it.
+
+`check` also looks for code that resembles the bug, for the advisories that have a pattern:
+
+```
+LB-00917  critical  miscompile  A later mut argument changes an earlier argument
+  https://github.com/anomalyco/blood/issues/917 (open)
+  workaround: Compute the nested call or the earlier argument into a `let` first.
+  hint: src/app.blood:2: `v` is passed, then changed by a later argument (harmless if its type is Copy)
+```
+
+These are hints. They match tokens and know nothing about types, so they can be wrong, and no hint does not mean the code is safe.
+
+| Option | |
+|---|---|
+| `--fail-on LEVEL` | exit 1 if an advisory is `low`, `medium`, `high`, `critical` or worse |
+| `--hits-only` | with `--fail-on`, count only advisories that have a hint |
+| `--ignore ID` | leave an advisory out, repeatable |
+| `--json` | machine-readable output, also for the other commands |
+
+Every measured release has at least one critical advisory, so plain `--fail-on critical` always fails today. In CI, use `--hits-only`, or `--ignore` what you have looked at.
+
+Exit codes: 0 fine, 1 `--fail-on` matched, 2 error. With `--fail-on`, a release that has no measurements is an error, not a pass.
+
+### diff
+
+`lookback diff 0.0.23 0.0.25` shows what an upgrade fixes, what stays broken and what it breaks.
+
+### list
+
+`lookback list` prints the whole matrix. `--class` takes `miscompile`, `data-loss`, `sim` or `regression`.
+
+### verify
+
+```sh
+lookback verify                          # blood from PATH
+lookback verify --blood ~/blood-0.0.24/blood --blood ~/blood-0.0.25/blood
+lookback verify --blood ./new/blood --update
+```
+
+Runs every repro and compares the result with the matrix. It exits 1 if they differ. `--update` writes the results, which is how a new release is added. One release takes about 15 seconds on a 12-thread desktop once Blood's packages are in its cache. `--offline` skips the two repros that download packages.
+
+## GitHub Action
+
+```yaml
+- uses: actions/checkout@v4
+- uses: dass-blood/lookback@main
+  with:
+    fail-on: high
+    hits-only: true
+```
+
+Inputs: `path`, `version`, `fail-on`, `hits-only`, `ignore` (IDs separated by spaces). Without `fail-on` it only reports.
+
+## What was measured
+
+27 advisories on seven releases, 0.0.19 to 0.0.25, on 2026-12-28. All runs used the official `linux-x86_64` binaries. Their SHA-256 is in [`advisories/matrix.json`](advisories/matrix.json), next to the evidence for each result.
+
+```
+                                    19  20  21  22  23  24  25
+LB-00917  critical  miscompile       X   X   X   X   X   X   X  A later mut argument changes an earlier argument
+LB-01982  critical  miscompile       X   X   X   X  ok  ok  ok  mut on an if or match argument writes to a copy
+LB-02695  medium    sim              X   X   X   X  ok  ok  ok  SimNet drop_one_in cuts holes in TCP streams
+LB-04410  critical  miscompile       X   X   X   X  ok  ok  ok  The block after `if x is .A { }` is skipped
+LB-05180  high      miscompile       X   X   X   X   X   X   X  Comparison operators ignore a custom Eq or Ord on a refined type
+LB-05233  high      data-loss        X   X   X   X   X  ok  ok  merge_lines_3way applies an edit made on both sides twice
+LB-05243  critical  data-loss        X   X   X   X   X  ok  ok  Prints go into the first opened file when stdout is closed
+LB-05418  medium    regression       -   -   -   -   X   X   X  An owned generic result through a closure wrapper is refused
+LB-05452  critical  miscompile       X   X   X   X   X   X   X  `?` skips an enclosing catch in functions that return Result
+LB-05652  high      miscompile       X   X   X   X   X   X   X  `?` in a closure with an inferred return type raises instead of returning
+LB-05942  high      miscompile       X   X   X   X   X  ok  ok  Inclusive slices compute hi + 1 in the index type
+LB-05944  medium    miscompile       X   X   X   X   X  ok  ok  `.len` on an indexed fixed array skips the bounds check
+LB-06730  high      miscompile       X   X   X   X   X   X   X  Uppercase field shorthand in a pattern compares with a constant
+LB-06929  high      miscompile       X   X   X   X   X   X   X  A write through a second name of a value is lost
+LB-07225  medium    regression       -   -   -   -   X   X   X  A match on an indexed view inside a loop is refused
+LB-07622  critical  data-loss        X   X   X   X   X   X   X  sql.migrate deletes child rows in a SQLite table rebuild
+LB-08021  medium    regression       -   -   -   -   -   X  ok  A `?` temporary in a loop is refused when the callee stores it twice
+LB-08305  medium    regression       -   -   -   -   -   X   X  A closure called twice in the block of an @inline helper is refused
+LB-08418  medium    regression       -   -   -   -   -   X   X  Reading a field of `option ?? Default {}` is refused
+LB-09078  high      miscompile       X   X   X   X   X   X   X  A closure passed to an @inline function can fail through a callback that cannot
+LB-09133  medium    regression       -   -   -   -   -   X   X  A moved Vec edited through a helper and reassigned is refused
+LB-09972  medium    sim              X   X   X   X   X   X   X  SimNet recv on a blocking socket fails instead of waiting
+LB-09973  medium    sim              X   X   X   X   X   X   X  A healed SimNet partition leaves a hole in a TCP stream
+LB-09975  medium    sim              X   X   X   X   X   X   X  SimNet refuses recv on a bound UDP socket
+LB-10058  medium    sim              X   X   X   X   X   X   X  SimFs runs out of staging file names after 64 crashes
+LB-10059  low       sim              X   X   X   X   X   X   X  MemFs and SimFs report Invalid where the host reports EBADF
+LB-10790  medium    sim              X   X   X   X   X   X   X  SimFs never loses an unsynced copy_file
+
+Columns are Blood 0.0.x. X affected, ok fixed, - not affected yet, ? not measurable
+```
+
+What this doesn't cover:
+
+- **Other platforms.** macOS, Windows, arm64 and wasm32 were not run. Several upstream miscompiles exist only there and are not in the database.
+- **Release builds.** Repros run with plain `blood test`, which builds with `-O0`. The one exception is LB-05243, a program built with `blood build`. A single run with `--release` on 0.0.25 gave the same results, but the matrix doesn't record it.
+- **All bugs.** This is a selection of upstream issues that could be reduced to one file. A release with no advisories would not be a release with no bugs.
+- **Upstream state.** Whether an issue is open or closed was copied on 2026-12-28. "Closed upstream, not fixed in a measured release" means the fix is on Blood's `dev` branch and no release has it yet.
+
+An issue that doesn't reproduce is left out. #5454 (`copy_file` on `/proc` writes an empty file) was tried and passed on all seven releases on this machine's kernel, so it isn't listed.
+
+Severity is a judgement made here, not upstream's label. Critical and high are silent wrong results and lost data, by how ordinary the code is that triggers them. A missing check, valid code the compiler refuses, and simulator behaviour that differs from the real system are medium or low.
+
+## Adding an advisory
+
+Each one is a folder, `advisories/LB-<issue number in five digits>/`:
+
+- `advisory.toml` has the title, class, severity, summary and workaround.
+- `repro.blood` has tests for the correct behaviour. Names starting with `control: ` must pass on every release and show that the repro itself works there. If one doesn't, the result is `untestable`. Names starting with `bug: ` fail while the bug exists. `trap CODE: ` is for a trap that should happen and doesn't.
+- `package.blood` is only needed if the repro uses packages.
+
+Some bugs are fixed by refusing the program, and some bugs are a wrong refusal. `fixed_refusals` and `affected_refusals` name the diagnostic codes for these. Any other refusal is `untestable`, so a syntax change in a later release doesn't pass for a fix.
+
+Then run `lookback verify --only LB-... --update` with each release and check in the matrix.
+
+## Tests
+
+```sh
+python3 -m unittest
+```
+
+One test runs every repro on a real toolchain and compares it with the matrix. It uses `blood` from `PATH`, or the binaries in `LOOKBACK_BLOOD` (separated by colons), and is skipped if there is none. `LOOKBACK_OFFLINE=1` skips the package repros.
+
+## License
+
+MIT
