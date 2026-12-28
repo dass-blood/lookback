@@ -1,0 +1,13 @@
+id = "LB-02695"
+title = "SimNet drop_one_in cuts holes in TCP streams"
+class = "sim"
+severity = "medium"
+issue = 2695
+upstream_state = "closed"
+fix_pr = 3787
+summary = "`NetFaults.drop_one_in` drops single chunks of a TCP stream and delivers the rest, which real TCP never does."
+workaround = "Leave `drop_one_in` at 0 in tests that use TCP."
+
+[repro]
+fixed_refusals = []
+affected_refusals = []

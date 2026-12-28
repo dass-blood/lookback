@@ -1,0 +1,14 @@
+id = "LB-06730"
+title = "Uppercase field shorthand in a pattern compares with a constant"
+class = "miscompile"
+severity = "high"
+issue = 6730
+upstream_state = "closed"
+fix_pr = 7118
+detector = true
+summary = "`Point { X, .. }` in a `match` arm tests `p.X == X` when a `const X` is in scope, instead of binding the field."
+workaround = "Name the binding: `Point { X: x, .. }`."
+
+[repro]
+fixed_refusals = ["unsupported_pattern"]
+affected_refusals = []

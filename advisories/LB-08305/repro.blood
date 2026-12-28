@@ -1,0 +1,26 @@
+namespace repro
+
+@inline
+fn with<T>(mut t: T, body: |mut T| -> ()) { body(mut t) }
+
+fn twice_direct<T>(mut t: T, cell: |mut T| -> ()) {
+    for _ in 0u64..2 { cell(mut t); cell(mut t) }
+}
+
+fn twice<T>(mut t: T, cell: |mut T| -> ()) {
+    for _ in 0u64..2 {
+        with(mut t) { mut t => { cell(mut t); cell(mut t) } }
+    }
+}
+
+test "control: without the inline helper" {
+    let n: u64 = 0
+    twice_direct(mut n) { mut n => n += 1 }
+    assert n == 4
+}
+
+test "bug: a closure called twice in the block of an inline helper" {
+    let n: u64 = 0
+    twice(mut n) { mut n => n += 1 }
+    assert n == 4
+}

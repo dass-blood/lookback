@@ -1,0 +1,12 @@
+id = "LB-08418"
+title = "Reading a field of `option ?? Default {}` is refused"
+class = "regression"
+severity = "medium"
+issue = 8418
+upstream_state = "open"
+summary = "A local bound to `value ?? Default {}` counts as a borrowed view, and reading one of its fields is refused with `view_escapes`."
+workaround = "Write `value.clone() ?? Default {}`."
+
+[repro]
+fixed_refusals = []
+affected_refusals = ["view_escapes"]

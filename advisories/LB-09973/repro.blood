@@ -1,0 +1,33 @@
+namespace repro
+
+fn talk(cut: bool) -> str needs { std.sys.Net, std.sim.NetCtrl, std.sim.ClockCtrl } fails { std.sys.IoError, std.Malformed } {
+    let l = std.sys.Net.listen(std.sys.SocketAddr.localhost(8080), std.sys.ListenOptions {})?
+    defer std.sys.Net.close_quiet(move l)
+    let c = std.sys.Net.connect(std.sys.SocketAddr.localhost(8080), .None)?
+    defer std.sys.Net.close_quiet(move c)
+    let s = std.sys.Net.accept(l)?
+    defer std.sys.Net.close_quiet(move s)
+    std.sys.Net.send(c, "a")?
+    if cut { std.sim.Env.partition_both(std.sim.Endpoint.loopback(0), std.sim.Endpoint.loopback(0)) }
+    std.sys.Net.send(c, "b")?
+    std.sim.Env.advance_ns(1_000_000)
+    std.sim.Env.heal_all()
+    std.sys.Net.send(c, "c")?
+    std.sim.Env.advance_ns(1_000_000)
+    let got = std.bytes.Bytes.new()
+    let _ = std.sys.Net.recv(s, mut got)?
+    got.to_str()?
+}
+
+test "control: three sends without a partition" {
+    provide { std.sim.SimTapeStore, std.sim.SimClockStore, std.sim.SimNetStore, std.sim.NetEnv } {
+        assert talk(false)? == "abc"
+    }
+}
+
+// "ac" means the stream has a hole, which TCP never delivers.
+test "bug: a healed partition leaves no hole in a TCP stream" {
+    provide { std.sim.SimTapeStore, std.sim.SimClockStore, std.sim.SimNetStore, std.sim.NetEnv } {
+        assert talk(true)? != "ac"
+    }
+}

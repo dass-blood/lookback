@@ -1,0 +1,16 @@
+namespace repro
+
+fn merged(base: str, ours: str, theirs: str) -> str {
+    diff.merge_lines_3way(base, ours, theirs, diff.Merge3Options {}).bytes.to_str() ?? "not UTF-8"
+}
+
+test "control: two different edits both land" {
+    assert merged("a\nb\nc\nd\n", "x\na\nb\nc\nd\n", "a\nb\nc\nd\ny\n") == "x\na\nb\nc\nd\ny\n"
+}
+
+test "bug: an edit made on both sides lands once" {
+    let base = "fn one() {\n}\n"
+    let ours = "fn one() {\n}\nfn two() {\n}\n"
+    let theirs = "// notes\nfn one() {\n}\nfn two() {\n}\n"
+    assert merged(base, ours, theirs) == theirs
+}

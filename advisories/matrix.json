@@ -1,0 +1,859 @@
+{
+  "releases": {
+    "0.0.19": {
+      "banner": "blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1)",
+      "binary_sha256": "64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d",
+      "measured": "2026-12-28",
+      "platform": "linux-x86_64"
+    },
+    "0.0.20": {
+      "banner": "blood 0.0.20 (#46d1449e, store vintage #c0ae8ad1)",
+      "binary_sha256": "f54cf4814a6193ece63b8525ee6fb782a3195273b76768053d1bf0027186eed7",
+      "measured": "2026-12-28",
+      "platform": "linux-x86_64"
+    },
+    "0.0.21": {
+      "banner": "blood 0.0.21 (#ecd70744, store vintage #84dcf744)",
+      "binary_sha256": "a5a0475d74991e6fc4cfb894c31dd27d889379f473bc45d64a0d91bfc8a7a493",
+      "measured": "2026-12-28",
+      "platform": "linux-x86_64"
+    },
+    "0.0.22": {
+      "banner": "blood 0.0.22 (#22a8a91f, store vintage #97d9c993)",
+      "binary_sha256": "00ef5d447d5caaf6ee633e00cf645aeb4904c7fd9f0e381145721d99067bfc88",
+      "measured": "2026-12-28",
+      "platform": "linux-x86_64"
+    },
+    "0.0.23": {
+      "banner": "blood 0.0.23 (#304e45c1, store vintage #ce5d0f30)",
+      "binary_sha256": "94a976eface5c6d2aa6e47ecc67791e0efbd041c6cc01b56c430428855e3d654",
+      "measured": "2026-12-28",
+      "platform": "linux-x86_64"
+    },
+    "0.0.24": {
+      "banner": "blood 0.0.24 (store vintage #e480e909)",
+      "binary_sha256": "d3a0e24a5fc91c127fc4adf8ea4be7aa233795ffec217e6ed886522de62c35c9",
+      "measured": "2026-12-28",
+      "platform": "linux-x86_64"
+    },
+    "0.0.25": {
+      "banner": "blood 0.0.25 (store vintage #e480e909)",
+      "binary_sha256": "1b4f8035447afe307ce1c48239579948ddab8b0014e09f44661e7eafd63192de",
+      "measured": "2026-12-28",
+      "platform": "linux-x86_64"
+    }
+  },
+  "results": {
+    "LB-00917": {
+      "0.0.19": {
+        "evidence": "repro.blood:21 assert failed, 1 != 0",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:21 assert failed, 1 != 0",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:21 assert failed, 1 != 0",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:21 assert failed, 1 != 0",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:21 assert failed, 1 != 0",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:21 assert failed, 1 != 0",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:21 assert failed, 1 != 0",
+        "status": "affected"
+      }
+    },
+    "LB-01982": {
+      "0.0.19": {
+        "evidence": "repro.blood:24 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:24 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:24 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:24 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "refused, invalid_inout_argument",
+        "status": "fixed"
+      },
+      "0.0.24": {
+        "evidence": "refused, invalid_inout_argument",
+        "status": "fixed"
+      },
+      "0.0.25": {
+        "evidence": "refused, invalid_inout_argument",
+        "status": "fixed"
+      }
+    },
+    "LB-02695": {
+      "0.0.19": {
+        "evidence": "repro.blood:30 assert failed",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:30 assert failed",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:30 assert failed",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:30 assert failed",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "tests pass",
+        "status": "fixed"
+      },
+      "0.0.24": {
+        "evidence": "tests pass",
+        "status": "fixed"
+      },
+      "0.0.25": {
+        "evidence": "tests pass",
+        "status": "fixed"
+      }
+    },
+    "LB-04410": {
+      "0.0.19": {
+        "evidence": "repro.blood:44 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:44 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:44 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:44 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "tests pass",
+        "status": "fixed"
+      },
+      "0.0.24": {
+        "evidence": "tests pass",
+        "status": "fixed"
+      },
+      "0.0.25": {
+        "evidence": "tests pass",
+        "status": "fixed"
+      }
+    },
+    "LB-05180": {
+      "0.0.19": {
+        "evidence": "repro.blood:24 assert failed, 1 != 2",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:24 assert failed, 1 != 2",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:24 assert failed, 1 != 2",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:24 assert failed, 1 != 2",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:24 assert failed, 1 != 2",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:24 assert failed, 1 != 2",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:24 assert failed, 1 != 2",
+        "status": "affected"
+      }
+    },
+    "LB-05233": {
+      "0.0.19": {
+        "evidence": "repro.blood:15 assert failed",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:15 assert failed",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:15 assert failed",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:15 assert failed",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:15 assert failed",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "tests pass",
+        "status": "fixed"
+      },
+      "0.0.25": {
+        "evidence": "tests pass",
+        "status": "fixed"
+      }
+    },
+    "LB-05243": {
+      "0.0.19": {
+        "evidence": "output ends up in the data file",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "output ends up in the data file",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "output ends up in the data file",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "output ends up in the data file",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "output ends up in the data file",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "data file intact",
+        "status": "fixed"
+      },
+      "0.0.25": {
+        "evidence": "data file intact",
+        "status": "fixed"
+      }
+    },
+    "LB-05418": {
+      "0.0.19": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.20": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.21": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.22": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.23": {
+        "evidence": "refused, view_escapes",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "refused, view_escapes",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "refused, view_escapes",
+        "status": "affected"
+      }
+    },
+    "LB-05452": {
+      "0.0.19": {
+        "evidence": "repro.blood:39 assert failed",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:39 assert failed",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:39 assert failed",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:39 assert failed",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:39 assert failed",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:39 assert failed",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:39 assert failed",
+        "status": "affected"
+      }
+    },
+    "LB-05652": {
+      "0.0.19": {
+        "evidence": "repro.blood:41 assert failed",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:41 assert failed",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:41 assert failed",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:41 assert failed",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:41 assert failed",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:41 assert failed",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:41 assert failed",
+        "status": "affected"
+      }
+    },
+    "LB-05942": {
+      "0.0.19": {
+        "evidence": "repro.blood:25 assert failed, 0 != 256",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:25 assert failed, 0 != 256",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:25 assert failed, 0 != 256",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:25 assert failed, 0 != 256",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:25 assert failed, 0 != 256",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "tests pass",
+        "status": "fixed"
+      },
+      "0.0.25": {
+        "evidence": "tests pass",
+        "status": "fixed"
+      }
+    },
+    "LB-05944": {
+      "0.0.19": {
+        "evidence": "no bounds_check trap",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "no bounds_check trap",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "no bounds_check trap",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "no bounds_check trap",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "no bounds_check trap",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "traps, bounds_check",
+        "status": "fixed"
+      },
+      "0.0.25": {
+        "evidence": "traps, bounds_check",
+        "status": "fixed"
+      }
+    },
+    "LB-06730": {
+      "0.0.19": {
+        "evidence": "repro.blood:23 assert failed, 999 != 47",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:23 assert failed, 999 != 47",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:23 assert failed, 999 != 47",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:23 assert failed, 999 != 47",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:23 assert failed, 999 != 47",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:23 assert failed, 999 != 47",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:23 assert failed, 999 != 47",
+        "status": "affected"
+      }
+    },
+    "LB-06929": {
+      "0.0.19": {
+        "evidence": "repro.blood:17 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:17 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:17 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:17 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:17 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:17 assert failed, 0 != 1",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:17 assert failed, 0 != 1",
+        "status": "affected"
+      }
+    },
+    "LB-07225": {
+      "0.0.19": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.20": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.21": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.22": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.23": {
+        "evidence": "refused, view_escapes",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "refused, view_escapes",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "refused, view_escapes",
+        "status": "affected"
+      }
+    },
+    "LB-07622": {
+      "0.0.19": {
+        "evidence": "repro.blood:22 assert failed, 0 != 3",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:22 assert failed, 0 != 3",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:22 assert failed, 0 != 3",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:22 assert failed, 0 != 3",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:22 assert failed, 0 != 3",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:22 assert failed, 0 != 3",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:22 assert failed, 0 != 3",
+        "status": "affected"
+      }
+    },
+    "LB-08021": {
+      "0.0.19": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.20": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.21": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.22": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.23": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.24": {
+        "evidence": "refused, view_escapes",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "tests pass",
+        "status": "fixed"
+      }
+    },
+    "LB-08305": {
+      "0.0.19": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.20": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.21": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.22": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.23": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.24": {
+        "evidence": "refused, call_aliases",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "refused, call_aliases",
+        "status": "affected"
+      }
+    },
+    "LB-08418": {
+      "0.0.19": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.20": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.21": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.22": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.23": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.24": {
+        "evidence": "refused, view_escapes",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "refused, view_escapes",
+        "status": "affected"
+      }
+    },
+    "LB-09078": {
+      "0.0.19": {
+        "evidence": "repro.blood:29 assert failed, 1 != 0",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:29 assert failed, 1 != 0",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:29 assert failed, 1 != 0",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:29 assert failed, 1 != 0",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:29 assert failed, 1 != 0",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:29 assert failed, 1 != 0",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:29 assert failed, 1 != 0",
+        "status": "affected"
+      }
+    },
+    "LB-09133": {
+      "0.0.19": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.20": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.21": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.22": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.23": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.24": {
+        "evidence": "refused, budget",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "refused, budget",
+        "status": "affected"
+      }
+    },
+    "LB-09972": {
+      "0.0.19": {
+        "evidence": "repro.blood:26 assert failed, 0 != 4",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:26 assert failed, 0 != 4",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:26 assert failed, 0 != 4",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:26 assert failed, 0 != 4",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:26 assert failed, 0 != 4",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:26 assert failed, 0 != 4",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:26 assert failed, 0 != 4",
+        "status": "affected"
+      }
+    },
+    "LB-09973": {
+      "0.0.19": {
+        "evidence": "repro.blood:31 assert failed, \"ac\" == \"ac\"",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:31 assert failed, \"ac\" == \"ac\"",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:31 assert failed, \"ac\" == \"ac\"",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:31 assert failed, \"ac\" == \"ac\"",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:31 assert failed, \"ac\" == \"ac\"",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:31 assert failed, \"ac\" == \"ac\"",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:31 assert failed, \"ac\" == \"ac\"",
+        "status": "affected"
+      }
+    },
+    "LB-09975": {
+      "0.0.19": {
+        "evidence": "repro.blood:24 assert failed, \"error\" != \"ping\"",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:24 assert failed, \"error\" != \"ping\"",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:24 assert failed, \"error\" != \"ping\"",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:24 assert failed, \"error\" != \"ping\"",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:24 assert failed, \"error\" != \"ping\"",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:24 assert failed, \"error\" != \"ping\"",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:24 assert failed, \"error\" != \"ping\"",
+        "status": "affected"
+      }
+    },
+    "LB-10058": {
+      "0.0.19": {
+        "evidence": "repro.blood:31 assert failed, 287 != 0",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:31 assert failed, 287 != 0",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:31 assert failed, 287 != 0",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:31 assert failed, 287 != 0",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:31 assert failed, 287 != 0",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:31 assert failed, 287 != 0",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:31 assert failed, 287 != 0",
+        "status": "affected"
+      }
+    },
+    "LB-10059": {
+      "0.0.19": {
+        "evidence": "repro.blood:27 assert failed",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:27 assert failed",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:27 assert failed",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:27 assert failed",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:27 assert failed",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:27 assert failed",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:27 assert failed",
+        "status": "affected"
+      }
+    },
+    "LB-10790": {
+      "0.0.19": {
+        "evidence": "repro.blood:24 assert failed, 0 <= 0",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "repro.blood:24 assert failed, 0 <= 0",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "repro.blood:24 assert failed, 0 <= 0",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "repro.blood:24 assert failed, 0 <= 0",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "repro.blood:24 assert failed, 0 <= 0",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "repro.blood:24 assert failed, 0 <= 0",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "repro.blood:24 assert failed, 0 <= 0",
+        "status": "affected"
+      }
+    }
+  },
+  "schema": 1
+}

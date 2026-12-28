@@ -1,0 +1,25 @@
+namespace repro
+
+fn fill(mut into: Vec<i64>) { into.push(1) }
+
+test "control: a plain mut argument is written through" {
+    let a: Vec<i64> = []
+    fill(mut a)
+    assert a.len() == 1
+}
+
+test "bug: mut through an if" {
+    let a: Vec<i64> = []
+    let b: Vec<i64> = []
+    let left = true
+    fill(mut if left { a } else { b })
+    assert a.len() == 1
+}
+
+test "bug: mut through a match" {
+    let a: Vec<i64> = []
+    let b: Vec<i64> = []
+    let left = true
+    fill(mut match left { true => a, false => b })
+    assert a.len() == 1
+}

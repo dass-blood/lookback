@@ -1,0 +1,13 @@
+id = "LB-05452"
+title = "`?` skips an enclosing catch in functions that return Result"
+class = "miscompile"
+severity = "critical"
+issue = 5452
+upstream_state = "open"
+detector = true
+summary = "Inside a function that returns `Result`, `r?` on a `Result` value in a `try` block returns from the whole function. The `catch` never runs."
+workaround = "Match on the value inside the `try` block, or move the block into a helper that does not return `Result`."
+
+[repro]
+fixed_refusals = []
+affected_refusals = []

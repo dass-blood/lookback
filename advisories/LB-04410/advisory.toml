@@ -1,0 +1,14 @@
+id = "LB-04410"
+title = "The block after `if x is .A { }` is skipped"
+class = "miscompile"
+severity = "critical"
+issue = 4410
+upstream_state = "closed"
+fix_pr = 4473
+detector = true
+summary = "An empty body after an `is` pattern is parsed as the pattern's field list, so the following `{ .. }` block becomes the body of the `if` and only runs when the pattern matches."
+workaround = "Add an `else {}`, or put parentheses around the condition."
+
+[repro]
+fixed_refusals = []
+affected_refusals = []

@@ -1,0 +1,13 @@
+id = "LB-09133"
+title = "A moved Vec edited through a helper and reassigned is refused"
+class = "regression"
+severity = "medium"
+issue = 9133
+upstream_state = "closed"
+fix_pr = 9249
+summary = "A `move` parameter that is edited through a closure helper and then assigned again is refused with `unsupported budget`. The message does not say what to change."
+workaround = "Move the parameter into a local first: `let args = move args`."
+
+[repro]
+fixed_refusals = []
+affected_refusals = ["budget"]

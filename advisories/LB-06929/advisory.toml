@@ -1,0 +1,12 @@
+id = "LB-06929"
+title = "A write through a second name of a value is lost"
+class = "miscompile"
+severity = "high"
+issue = 6929
+upstream_state = "open"
+summary = "After `let c = a`, writing to `c` changes a copy and `a` keeps its old value. `blood check` is supposed to refuse the write, and does so for a plain Vec, but structs with owned fields and some chains of names get through."
+workaround = "Write through the original name, or make the copy explicit with `.clone()`."
+
+[repro]
+fixed_refusals = ["use_after_move", "view_escapes", "ownership"]
+affected_refusals = []

@@ -1,0 +1,32 @@
+namespace repro
+
+fn receive(drop_one_in: u64) -> str needs { std.sys.Net, std.sim.NetCtrl, std.sim.ClockCtrl } fails { std.sys.IoError, std.Malformed } {
+    std.sim.Env.set_net_faults(std.sim.NetFaults { drop_one_in: drop_one_in })
+    let l = std.sys.Net.listen(std.sys.SocketAddr.localhost(8080), std.sys.ListenOptions {})?
+    defer std.sys.Net.close_quiet(move l)
+    let c = std.sys.Net.connect(std.sys.SocketAddr.localhost(8080), .None)?
+    defer std.sys.Net.close_quiet(move c)
+    let s = std.sys.Net.accept(l)?
+    defer std.sys.Net.close_quiet(move s)
+    for _ in 0..8 { std.sys.Net.send(c, "0123456789")? }
+    std.sim.Env.advance_ns(1_000_000)
+    let got = std.bytes.Bytes.new()
+    let _ = std.sys.Net.recv_upto(s, mut got, 200)?
+    got.to_str()?
+}
+
+fn whole() -> str {
+    "01234567890123456789012345678901234567890123456789012345678901234567890123456789"
+}
+
+test "control: eight sends without faults" {
+    provide { std.sim.SimTapeStore, std.sim.SimClockStore, std.sim.SimNetStore, std.sim.NetEnv } {
+        assert receive(0)? == whole()
+    }
+}
+
+test "bug: drop_one_in leaves TCP streams whole" {
+    provide { std.sim.SimTapeStore, std.sim.SimClockStore, std.sim.SimNetStore, std.sim.NetEnv } {
+        assert receive(2)? == whole()
+    }
+}

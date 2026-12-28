@@ -1,0 +1,44 @@
+namespace repro
+
+enum Mode { Idle, Busy }
+
+fn after_is(m: Mode) -> u64 {
+    let n: u64 = 0
+    if m is .Idle {
+        // Nothing to do yet.
+    }
+    {
+        n += 1
+    }
+    n
+}
+
+fn after_else(m: Mode) -> u64 {
+    let n: u64 = 0
+    if m is .Idle {
+        // Nothing to do yet.
+    } else {}
+    {
+        n += 1
+    }
+    n
+}
+
+fn after_bool(idle: bool) -> u64 {
+    let n: u64 = 0
+    if idle {
+        // Nothing to do yet.
+    }
+    {
+        n += 1
+    }
+    n
+}
+
+test "control: the block after a bool if runs" { assert after_bool(false) == 1 }
+
+test "control: the block after an is-pattern if with an else runs" { assert after_else(.Busy) == 1 }
+
+// The parser reads the empty braces as pattern fields and the next block as the
+// body of the `if`, so the block is skipped when the pattern does not match.
+test "bug: the block after an is-pattern if runs" { assert after_is(.Busy) == 1 }

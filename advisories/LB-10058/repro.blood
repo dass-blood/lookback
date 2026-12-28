@@ -1,0 +1,31 @@
+namespace repro
+
+fn save(n: u64) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write_durable("/db/state", std.bytes.of_str("v$n").view_of(), std.os.SyncMode.Stable)?
+}
+
+// Cuts the power during a save, reboots and saves again. Counts the clean saves
+// that failed.
+fn failed_saves(cycles: u64) -> u64 fails { std.sys.IoError } {
+    let failed: u64 = 0
+    provide { std.sim.SimDisk } {
+        provide { std.sys.SimFs } {
+            std.sys.Fs.make_dir_all("/db")?
+            save(0)?
+        }
+        for i in 1u64..cycles {
+            let _ = std.sim.Disk.run(std.sim.SimOp.Cut { at: 1, before: false })?
+            let _ = provide { std.sys.SimFs } { try save(i) }
+            let _ = std.sim.Disk.run(std.sim.SimOp.CutCrash { seed: i })?
+            let _ = std.sim.Disk.run(std.sim.SimOp.Cut { at: 0, before: false })?
+            let clean = provide { std.sys.SimFs } { try save(i) }
+            if clean is Result.Err(_) { failed += 1 }
+        }
+    }
+    failed
+}
+
+test "control: 20 crashes" { assert failed_saves(20)? == 0 }
+
+// Leftover staging files use up the 64 names SimFs can come up with.
+test "bug: 400 crashes" { assert failed_saves(400)? == 0 }

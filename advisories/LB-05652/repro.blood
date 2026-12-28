@@ -1,0 +1,43 @@
+namespace repro
+
+struct Rejected { code: u64 }
+
+fn maybe_fail(boom: bool) -> u64 fails { Rejected } {
+    if boom { fail Rejected { code: 1 } }
+    0
+}
+
+fn forward<T, U>(x: T, f: (T) -> U fails E) -> U fails E { f(x)? }
+
+fn annotated(x: Result<u64, Rejected>) -> u64 fails { Rejected } {
+    let r: Result<u64, Rejected> = forward(x) { o =>
+        let _ = maybe_fail(false)?
+        let v = o?
+        Result<u64, Rejected>.Ok(v + 1)
+    }?
+    match r { .Ok(n) => n, .Err(_) => 999 }
+}
+
+fn inferred(x: Result<u64, Rejected>) -> u64 fails { Rejected } {
+    let r = forward(x) { o =>
+        let _ = maybe_fail(false)?
+        let v = o?
+        Result<u64, Rejected>.Ok(v + 1)
+    }?
+    match r { .Ok(n) => n, .Err(_) => 999 }
+}
+
+test "control: with a type on the let, ? returns Err from the closure" {
+    let raised = false
+    let got: u64 = try { annotated(.Err(Rejected { code: 7 }))? } catch { Rejected { .. } => { raised = true; 0 } }
+    assert !raised
+    assert got == 999
+}
+
+// Same closure without the type: ? raises out of it instead.
+test "bug: with an inferred type, ? returns Err from the closure" {
+    let raised = false
+    let got: u64 = try { inferred(.Err(Rejected { code: 7 }))? } catch { Rejected { .. } => { raised = true; 0 } }
+    assert !raised
+    assert got == 999
+}

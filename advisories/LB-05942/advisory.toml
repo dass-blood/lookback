@@ -1,0 +1,14 @@
+id = "LB-05942"
+title = "Inclusive slices compute hi + 1 in the index type"
+class = "miscompile"
+severity = "high"
+issue = 5942
+upstream_state = "closed"
+fix_pr = 6029
+detector = true
+summary = "`v[lo..=hi]` adds 1 to `hi` in its own integer type. With a `u8` of 255 this traps, and under `@overflow(wrap)` it returns an empty slice."
+workaround = "Widen the bound first: `v[lo..=hi.to_u64()]`."
+
+[repro]
+fixed_refusals = []
+affected_refusals = []

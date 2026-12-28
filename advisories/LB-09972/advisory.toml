@@ -1,0 +1,12 @@
+id = "LB-09972"
+title = "SimNet recv on a blocking socket fails instead of waiting"
+class = "sim"
+severity = "medium"
+issue = 9972
+upstream_state = "open"
+summary = "With `base_delay_ns` set, a blocking `recv` returns `WouldBlock` at once instead of advancing virtual time until the bytes arrive."
+workaround = "Wait with `Poll.wait` before the `recv`."
+
+[repro]
+fixed_refusals = []
+affected_refusals = []

@@ -1,0 +1,26 @@
+namespace repro
+
+fn numbers() -> Vec<u64> {
+    let v: Vec<u64> = []
+    for i in 0..300 { v.push(i) }
+    v
+}
+
+@overflow(wrap)
+fn head(v: Vec<u64>, hi: u8) -> u64 { v[0..=hi].len() }
+
+@overflow(wrap)
+fn head_wide(v: Vec<u64>, hi: u8) -> u64 { v[0..=hi.to_u64()].len() }
+
+test "control: the same bound widened to u64" {
+    assert head_wide(numbers(), 255u8) == 256
+}
+
+test "control: an inclusive slice below the index type's maximum" {
+    assert head(numbers(), 254u8) == 255
+}
+
+// hi + 1 is computed as a u8 and wraps to 0, so the slice comes back empty.
+test "bug: an inclusive slice up to the index type's maximum" {
+    assert head(numbers(), 255u8) == 256
+}

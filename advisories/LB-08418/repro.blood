@@ -1,0 +1,21 @@
+namespace repro
+
+struct Settings { names: Vec<str> = [] }
+
+fn count_clone(value: Option<Settings>) -> u64 {
+    let s = value.clone() ?? Settings {}
+    let n: u64 = 0
+    for _ in s.names { n += 1 }
+    n
+}
+
+fn count(value: Option<Settings>) -> u64 {
+    let s = value ?? Settings {}
+    let n: u64 = 0
+    for _ in s.names { n += 1 }
+    n
+}
+
+test "control: with a clone" { assert count_clone(.None) == 0 }
+
+test "bug: read a field of option ?? default" { assert count(.None) == 0 }

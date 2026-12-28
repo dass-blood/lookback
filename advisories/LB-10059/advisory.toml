@@ -1,0 +1,12 @@
+id = "LB-10059"
+title = "MemFs and SimFs report Invalid where the host reports EBADF"
+class = "sim"
+severity = "low"
+issue = 10059
+upstream_state = "open"
+summary = "Writing to a read-only descriptor fails with `IoKind.Invalid` on MemFs and SimFs and with `EBADF` on the host."
+workaround = "Accept both kinds in code that branches on this error."
+
+[repro]
+fixed_refusals = []
+affected_refusals = []

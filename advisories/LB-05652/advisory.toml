@@ -1,0 +1,13 @@
+id = "LB-05652"
+title = "`?` in a closure with an inferred return type raises instead of returning"
+class = "miscompile"
+severity = "high"
+issue = 5652
+upstream_state = "open"
+detector = true
+summary = "In a closure whose return type is inferred, `o?` raises the error out of the closure instead of returning `.Err` from it. Adding a type to the `let` that takes the result changes what the program does."
+workaround = "Write the type on the `let` that receives the result."
+
+[repro]
+fixed_refusals = []
+affected_refusals = []

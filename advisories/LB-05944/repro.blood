@@ -1,0 +1,15 @@
+namespace repro
+
+struct Pair { a: u64, b: u64 }
+
+fn row_len(rows: Vec<[u64; 3]>, i: u64) -> u64 { rows[i].len }
+
+test "control: len of a row that exists" {
+    let rows: Vec<[u64; 3]> = [[1, 2, 3]]
+    assert row_len(rows, 0) == 3
+}
+
+test "trap bounds_check: len of a row past the end" {
+    let rows: Vec<[u64; 3]> = [[1, 2, 3]]
+    let _ = row_len(rows, 999)
+}

@@ -1,0 +1,22 @@
+namespace repro
+
+fn add(mut v: Vec<u64>) -> u64 {
+    v.push(7)
+    v.len()
+}
+
+fn length(v: Vec<u64>, _added: u64) -> u64 { v.len() }
+
+test "control: the length is read before the push" {
+    let v: Vec<u64> = []
+    let before = v.len()
+    let added = add(mut v)
+    assert before == 0
+    assert added == 1
+}
+
+// Arguments run left to right, so `length` should get the empty vector.
+test "bug: an argument is not changed by a later one" {
+    let v: Vec<u64> = []
+    assert length(v, add(mut v)) == 0
+}

@@ -1,0 +1,26 @@
+namespace repro
+
+struct Card { n: u64, title: str }
+
+fn card() -> Card { Card { n: 0, title: "a" } }
+
+test "control: a write through the first name" {
+    let a = card()
+    a.n = 1
+    assert a.n == 1
+}
+
+test "bug: a write through a second name of a struct" {
+    let a = card()
+    let c = a
+    c.n = 1
+    assert a.n == 1
+}
+
+test "bug: a write through a second name of a vector" {
+    let a: Vec<u64> = []
+    let d = a
+    let c = d
+    c.push(1)
+    assert a.len() == 1
+}

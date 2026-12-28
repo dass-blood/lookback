@@ -1,0 +1,33 @@
+namespace repro
+
+fn edit<T>(mut value: T, change: (mut T) -> ()) { change(mut value) }
+
+fn add_color(move args: Vec<str>) -> Vec<str> {
+    args.push("--color")
+    args
+}
+
+fn build_local(file: str, color: bool, move given: Vec<str>) -> Vec<str> {
+    let args = move given
+    edit(mut args) { mut a => a.push(file.clone()) }
+    if color { args = add_color(move args) }
+    edit(mut args) { mut a => a.push(file.clone()) }
+    args.push("end")
+    args
+}
+
+fn build(file: str, color: bool, move args: Vec<str>) -> Vec<str> {
+    edit(mut args) { mut a => a.push(file.clone()) }
+    if color { args = add_color(move args) }
+    edit(mut args) { mut a => a.push(file.clone()) }
+    args.push("end")
+    args
+}
+
+test "control: moved into a local first" {
+    assert build_local("f", true, []) == ["f", "--color", "f", "end"]
+}
+
+test "bug: a moved parameter edited and reassigned" {
+    assert build("f", true, []) == ["f", "--color", "f", "end"]
+}

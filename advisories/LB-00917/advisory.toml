@@ -1,0 +1,13 @@
+id = "LB-00917"
+title = "A later mut argument changes an earlier argument"
+class = "miscompile"
+severity = "critical"
+issue = 917
+upstream_state = "open"
+detector = true
+summary = "In `f(v, g(mut v))`, `f` receives `v` after `g` has changed it when `v` owns a buffer (Vec, str, or a struct holding one). Integers keep the old value. `blood check` accepts the call."
+workaround = "Compute the nested call or the earlier argument into a `let` first."
+
+[repro]
+fixed_refusals = ["live_view", "aliased_call_arguments", "call_aliases"]
+affected_refusals = []

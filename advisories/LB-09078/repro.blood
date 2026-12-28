@@ -1,0 +1,30 @@
+namespace repro
+
+enum Fault { Bad }
+
+struct Depth { n: u64 }
+
+// The callback type has no `fails`, so `f()` is not supposed to leave early.
+@inline
+fn nested(mut d: Depth, f: () -> ()) {
+    d.n = d.n + 1
+    f()
+    d.n = d.n - 1
+}
+
+fn work(mut d: Depth) fails { Fault } {
+    nested(mut d) { => fail .Bad }
+}
+
+test "control: depth is restored after a callback that cannot fail" {
+    let d = Depth { n: 0 }
+    nested(mut d) { => () }
+    assert d.n == 0
+}
+
+test "bug: depth is restored after a callback that fails" {
+    let d = Depth { n: 0 }
+    let caught = try { work(mut d)?; false } catch { Fault.Bad => true }
+    assert caught
+    assert d.n == 0
+}

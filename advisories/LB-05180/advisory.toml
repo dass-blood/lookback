@@ -1,0 +1,13 @@
+id = "LB-05180"
+title = "Comparison operators ignore a custom Eq or Ord on a refined type"
+class = "miscompile"
+severity = "high"
+issue = 5180
+upstream_state = "open"
+detector = true
+summary = "`==`, `<` and derived impls compare the base value of a refined type even when the type has its own `impl std.Eq` or `impl std.Ord`. Generic code, Option, tuples and arrays do use the impl, so the same two values can be equal in one place and different in another."
+workaround = "Call `std.Eq.eq` or `std.Ord.cmp` explicitly, or wrap the value in a struct with its own impl instead of a refined type."
+
+[repro]
+fixed_refusals = []
+affected_refusals = []

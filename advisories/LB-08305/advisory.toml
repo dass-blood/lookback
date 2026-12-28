@@ -1,0 +1,13 @@
+id = "LB-08305"
+title = "A closure called twice in the block of an @inline helper is refused"
+class = "regression"
+severity = "medium"
+issue = 8305
+upstream_state = "closed"
+fix_pr = 8490
+summary = "A generic function that calls its closure twice inside a block passed to an `@inline` helper, in a loop, is refused with `call_aliases`."
+workaround = "Call the closure without the helper, or remove `@inline` from the helper."
+
+[repro]
+fixed_refusals = []
+affected_refusals = ["call_aliases"]

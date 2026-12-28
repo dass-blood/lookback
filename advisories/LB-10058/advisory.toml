@@ -1,0 +1,12 @@
+id = "LB-10058"
+title = "SimFs runs out of staging file names after 64 crashes"
+class = "sim"
+severity = "medium"
+issue = 10058
+upstream_state = "open"
+summary = "`write_durable` and `write_atomic` pick from the same 64 temporary names after every simulated reboot. Once crashes have left all of them behind, every later save to that path fails with `File exists`."
+workaround = "Remove leftover `.<name>.blood-tmp-*` files in the simulated recovery step."
+
+[repro]
+fixed_refusals = []
+affected_refusals = []

@@ -1,0 +1,35 @@
+namespace repro
+
+struct Bad {}
+
+struct Now<S> { state: S, version: i64 }
+
+trait Agg<S> { fn initial(a: Self) -> S }
+
+@derive(Copy)
+struct Count {}
+
+impl Agg<u64> for Count { fn initial(_a: Self) -> u64 { 7 } }
+
+fn wrap<T>(body: |mut u64| -> T fails E) -> T fails E { let n: u64 = 1; let r = body(mut n)?; r }
+
+fn load<A: Agg<S>, S>(a: A, id: str) -> Now<S> fails { Bad } {
+    if id == "" { fail Bad {} }
+    Now { state: a.initial(), version: id.len().to_i64() }
+}
+
+fn direct<A: Agg<S>, S>(a: A, id: str) -> Now<S> fails { Bad } { load(a, id)? }
+
+fn wrapped<A: Agg<S>, S>(a: A, id: str) -> Now<S> fails { Bad } {
+    wrap(|mut _n: u64| -> Now<S> { load(a, id)? })?
+}
+
+test "control: without the wrapper" {
+    let n: Now<u64> = direct(Count {}, "ab")?
+    assert n.state == 7
+}
+
+test "bug: an owned result through a closure wrapper" {
+    let n: Now<u64> = wrapped(Count {}, "ab")?
+    assert n.state == 7
+}

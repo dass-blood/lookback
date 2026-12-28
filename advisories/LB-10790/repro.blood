@@ -1,0 +1,24 @@
+namespace repro
+
+// Makes a name that is never synced, cuts the power and tells whether it is gone.
+fn lost(seed: u64, copy: bool) -> bool {
+    provide { std.sim.SimDisk, std.sys.SimFs } {
+        try {
+            std.sys.Fs.make_dir_all("/d")?
+            std.sys.Fs.write("/d/a", [1, 2, 3])?
+            if copy { let _ = std.sys.Fs.copy_file("/d/a", "/d/b")? } else { std.sys.Fs.symlink("a", "/d/b")? }
+            let _ = std.sim.Disk.run(.CutCrash { seed })?
+            !std.sys.Fs.exists("/d/b")?
+        } catch { std.sys.IoError { .. } => true }
+    }
+}
+
+fn losses(copy: bool) -> u64 {
+    let n: u64 = 0
+    for seed in 0..64u64 { if lost(seed, copy) { n += 1 } }
+    n
+}
+
+test "control: an unsynced link can be lost" { assert losses(false) > 0 }
+
+test "bug: an unsynced copy can be lost" { assert losses(true) > 0 }

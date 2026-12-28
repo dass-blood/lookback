@@ -1,0 +1,13 @@
+id = "LB-08021"
+title = "A `?` temporary in a loop is refused when the callee stores it twice"
+class = "regression"
+severity = "medium"
+issue = 8021
+upstream_state = "closed"
+fix_pr = 8147
+summary = "`count(root(open(x)?))` in a loop is refused with `view_escapes` when `count` pushes its argument more than once."
+workaround = "Bind the temporary with `let` first."
+
+[repro]
+fixed_refusals = []
+affected_refusals = ["view_escapes"]

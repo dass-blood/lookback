@@ -1,0 +1,41 @@
+namespace repro
+
+struct Denied {}
+
+fn might_fail(boom: bool) -> u64 fails { Denied } {
+    if boom { fail Denied {} }
+    10
+}
+
+fn in_plain_fn(r: Result<u64, Denied>) -> u64 {
+    try {
+        let a = r?
+        let b = might_fail(false)?
+        a + b
+    } catch {
+        Denied {} => 99
+    }
+}
+
+fn in_result_fn(r: Result<u64, Denied>) -> Result<u64, Denied> {
+    let v = try {
+        let a = r?
+        let b = might_fail(false)?
+        a + b
+    } catch {
+        Denied {} => 99
+    }
+    .Ok(v)
+}
+
+test "control: catch runs when the function returns a plain value" {
+    assert in_plain_fn(.Err(Denied {})) == 99
+}
+
+// `r?` returns .Err from the whole function and skips the catch.
+test "bug: catch runs when the function returns a Result" {
+    match in_result_fn(.Err(Denied {})) {
+        .Ok(v) => assert v == 99
+        .Err(_) => assert false
+    }
+}

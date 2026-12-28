@@ -1,0 +1,24 @@
+namespace repro
+
+fn setup() -> sql.Migration {
+    sql.Migration { version: 1, name: "init", up: "CREATE TABLE parent(id INTEGER PRIMARY KEY, name TEXT); CREATE TABLE child(id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES parent(id) ON DELETE CASCADE); INSERT INTO parent VALUES(1,'a'),(2,'b'); INSERT INTO child VALUES(10,1),(11,1),(12,2)" }
+}
+
+// The rebuild SQLite documents for changes that ALTER TABLE cannot make.
+fn rebuild() -> sql.Migration {
+    sql.Migration { version: 2, name: "name_not_null", up: "PRAGMA foreign_keys = OFF; CREATE TABLE parent_new(id INTEGER PRIMARY KEY, name TEXT NOT NULL); INSERT INTO parent_new SELECT id, name FROM parent; DROP TABLE parent; ALTER TABLE parent_new RENAME TO parent" }
+}
+
+test "control: three child rows after the first migration" {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory } {
+        let _ = sql.migrate([setup()])?
+        assert sql.scalar<i64>("SELECT count(*) FROM child", [])? == 3i64
+    }
+}
+
+test "bug: a table rebuild keeps the child rows" {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory } {
+        let _ = sql.migrate([setup(), rebuild()])?
+        assert sql.scalar<i64>("SELECT count(*) FROM child", [])? == 3i64
+    }
+}

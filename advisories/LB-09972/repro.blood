@@ -1,0 +1,28 @@
+namespace repro
+
+fn receive(delay_ns: u64) -> u64 needs { std.sys.Net, std.sim.NetCtrl } fails { std.sys.IoError } {
+    std.sim.Env.set_net_faults(std.sim.NetFaults { base_delay_ns: delay_ns })
+    let l = std.sys.Net.listen(std.sys.SocketAddr.localhost(8080), std.sys.ListenOptions {})?
+    defer std.sys.Net.close_quiet(move l)
+    let c = std.sys.Net.connect(std.sys.SocketAddr.localhost(8080), .None)?
+    defer std.sys.Net.close_quiet(move c)
+    let s = std.sys.Net.accept(l)?
+    defer std.sys.Net.close_quiet(move s)
+    std.sys.Net.send(c, "ping")?
+    let buf = std.bytes.Bytes.new()
+    std.sys.Net.recv(s, mut buf)?
+}
+
+test "control: a blocking recv without delay" {
+    provide { std.sim.SimTapeStore, std.sim.SimClockStore, std.sim.SimNetStore, std.sim.NetEnv } {
+        assert receive(0)? == 4
+    }
+}
+
+// The socket is blocking, so recv should wait in virtual time for the bytes.
+test "bug: a blocking recv waits for delayed bytes" {
+    provide { std.sim.SimTapeStore, std.sim.SimClockStore, std.sim.SimNetStore, std.sim.NetEnv } {
+        let got = try { receive(5_000_000)? } catch { std.sys.IoError { .. } => 0 }
+        assert got == 4
+    }
+}

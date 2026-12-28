@@ -1,0 +1,15 @@
+id = "LB-05233"
+title = "merge_lines_3way applies an edit made on both sides twice"
+class = "data-loss"
+severity = "high"
+issue = 5233
+upstream_state = "closed"
+fix_pr = 5290
+package = "diff"
+summary = "When both sides made the same insertion and one of them also changed something else, the merge can contain the insertion twice and still report zero conflicts."
+workaround = "None known short of upgrading."
+
+[repro]
+network = true
+fixed_refusals = []
+affected_refusals = []

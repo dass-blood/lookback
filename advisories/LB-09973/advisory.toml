@@ -1,0 +1,12 @@
+id = "LB-09973"
+title = "A healed SimNet partition leaves a hole in a TCP stream"
+class = "sim"
+severity = "medium"
+issue = 9973
+upstream_state = "open"
+summary = "Bytes sent on a TCP connection during a partition are dropped, but bytes sent after the heal arrive on the same connection."
+workaround = "Open a new connection after `heal_all`."
+
+[repro]
+fixed_refusals = []
+affected_refusals = []

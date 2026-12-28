@@ -1,0 +1,32 @@
+namespace repro
+
+fn is_ebadf(r: Result<(), std.sys.IoError>) -> bool {
+    match r {
+        Result.Err(std.sys.IoError { kind: std.sys.IoKind.Other { code }, .. }) => code == std.os.EBADF,
+        _ => false,
+    }
+}
+
+fn write_to_read_only(path: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write(path, std.bytes.of_str("abc"))?
+    let fd = std.sys.Fs.open(path, std.sys.OpenHow.Read)?
+    defer std.sys.close_quiet(move fd)
+    is_ebadf(try { std.sys.Fs.write_all(fd, std.bytes.of_str("x").view_of())? })
+}
+
+test "control: the host reports EBADF" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.new()?
+        let got = try { write_to_read_only(dir.join("f"))? } catch { _ => false }
+        std.r#test.TempDir.close(move dir)?
+        assert got
+    }
+}
+
+test "bug: MemFs reports EBADF" {
+    provide { std.sys.MemFs } { assert write_to_read_only("/f")? }
+}
+
+test "bug: SimFs reports EBADF" {
+    provide { std.sim.SimDisk, std.sys.SimFs } { assert write_to_read_only("/f")? }
+}

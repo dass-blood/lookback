@@ -1,0 +1,26 @@
+namespace repro
+
+fn read_one() -> str needs { std.sys.Net } fails { std.sys.IoError, std.Malformed } {
+    let server = std.sys.bind_udp(std.sys.SocketAddr.localhost(0))?
+    defer std.sys.Net.close_quiet(move server)
+    let port = std.sys.Net.local_port(server)?
+    let client = std.sys.bind_udp(std.sys.SocketAddr.localhost(0))?
+    defer std.sys.Net.close_quiet(move client)
+    let _ = std.sys.Net.send_to(client, std.sys.SocketAddr.localhost(port), "ping")?
+    let buf = std.bytes.Bytes.new()
+    let _ = std.sys.Net.recv(server, mut buf)?
+    buf.to_str()?
+}
+
+test "control: recv on a bound UDP socket, real network" {
+    provide { std.sys.Net.Live } {
+        assert read_one()? == "ping"
+    }
+}
+
+test "bug: recv on a bound UDP socket, SimNet" {
+    provide { std.sim.SimTapeStore, std.sim.SimClockStore, std.sim.SimNetStore, std.sim.NetEnv } {
+        let got = try { read_one()? } catch { _ => "error" }
+        assert got == "ping"
+    }
+}

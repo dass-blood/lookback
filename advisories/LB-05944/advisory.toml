@@ -1,0 +1,14 @@
+id = "LB-05944"
+title = "`.len` on an indexed fixed array skips the bounds check"
+class = "miscompile"
+severity = "medium"
+issue = 5944
+upstream_state = "closed"
+fix_pr = 5999
+detector = true
+summary = "`rows[i].len` with an array element type returns the constant length even when `i` is out of range. No memory is read out of bounds, but the trap that would have caught the bad index is missing."
+workaround = "Use `rows[i].len()`, which checks the index."
+
+[repro]
+fixed_refusals = []
+affected_refusals = []

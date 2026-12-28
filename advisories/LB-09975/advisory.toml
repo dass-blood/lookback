@@ -1,0 +1,12 @@
+id = "LB-09975"
+title = "SimNet refuses recv on a bound UDP socket"
+class = "sim"
+severity = "medium"
+issue = 9975
+upstream_state = "open"
+summary = "`Net.recv` on a socket from `bind_udp` works on the real network and fails with `Invalid` on SimNet."
+workaround = "Use `Net.recv_from`."
+
+[repro]
+fixed_refusals = []
+affected_refusals = []

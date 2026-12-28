@@ -1,0 +1,29 @@
+namespace repro
+
+struct Bad {}
+
+struct Doc { src: [u8] }
+
+struct Node { doc: view Doc }
+
+fn open(s: str) -> Doc fails { Bad } { if s == "" { fail Bad {} } else { Doc { src: s } } }
+
+fn root(d: Doc) -> Node from { d } { Node { doc: d } }
+
+fn count(n: Node) -> u64 {
+    let all: Vec<Node> = []
+    all.push(n.clone())
+    all.push(n.clone())
+    all.len()
+}
+
+test "control: the same call with a name for the temporary" {
+    for _ in 0u64..2u64 {
+        let doc = open("a")?
+        assert count(root(doc)) == 2
+    }
+}
+
+test "bug: a ? temporary in a loop" {
+    for _ in 0u64..2u64 { assert count(root(open("a")?)) == 2 }
+}

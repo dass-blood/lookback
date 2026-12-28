@@ -1,0 +1,15 @@
+id = "LB-07622"
+title = "sql.migrate deletes child rows in a SQLite table rebuild"
+class = "data-loss"
+severity = "critical"
+issue = 7622
+upstream_state = "closed"
+fix_pr = 7751
+package = "sql"
+summary = "`sql.migrate` runs each migration in a transaction, where SQLite ignores `PRAGMA foreign_keys = OFF`. A rebuild that drops the parent table then deletes every child row through `ON DELETE CASCADE`, and the migration reports success."
+workaround = "Do not drop a table that has `ON DELETE` references to it from inside `sql.migrate`."
+
+[repro]
+network = true
+fixed_refusals = []
+affected_refusals = []

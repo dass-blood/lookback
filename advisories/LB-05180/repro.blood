@@ -1,0 +1,31 @@
+namespace repro
+
+type Level = u64 where self < 100
+
+// Every Level equals every other one. Unusual, but it shows which impl ran.
+impl std.Eq for Level {
+    fn eq(_a: Level, _b: Level) -> bool { true }
+}
+
+@derive(Eq)
+struct Boxed { x: Level }
+
+fn generic_eq<T: std.Eq>(a: T, b: T) -> bool { a == b }
+
+test "control: a generic call uses the custom Eq" {
+    let x: Level = 1
+    let y: Level = 2
+    assert generic_eq(x, y)
+}
+
+test "bug: == uses the custom Eq" {
+    let x: Level = 1
+    let y: Level = 2
+    assert x == y
+}
+
+test "bug: a derived Eq uses the custom Eq of its field" {
+    let x: Level = 1
+    let y: Level = 2
+    assert Boxed { x } == Boxed { x: y }
+}

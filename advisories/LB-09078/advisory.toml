@@ -1,0 +1,13 @@
+id = "LB-09078"
+title = "A closure passed to an @inline function can fail through a callback that cannot"
+class = "miscompile"
+severity = "high"
+issue = 9078
+upstream_state = "open"
+detector = true
+summary = "A callback type without `fails` should refuse a closure that fails. If the callee is `@inline` the closure is accepted, and the failure leaves from the middle of the callee, skipping its cleanup."
+workaround = "Remove `@inline` from the function that takes the callback; the compiler then refuses the call."
+
+[repro]
+fixed_refusals = ["undeclared_failure"]
+affected_refusals = []

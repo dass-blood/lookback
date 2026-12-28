@@ -1,0 +1,12 @@
+id = "LB-05418"
+title = "An owned generic result through a closure wrapper is refused"
+class = "regression"
+severity = "medium"
+issue = 5418
+upstream_state = "open"
+summary = "A generic function that returns an owned value from a closure passed to another function is refused with `view_escapes`."
+workaround = "Call the inner function directly, or add a `std.Storable` bound to the type parameter."
+
+[repro]
+fixed_refusals = []
+affected_refusals = ["view_escapes"]

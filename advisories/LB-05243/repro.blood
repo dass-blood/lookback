@@ -1,0 +1,20 @@
+namespace repro
+
+// Exits with 0 if "data" holds only what was written to it, and with 3 if not.
+// `lookback verify` runs this normally and then with stdout closed (`>&-`).
+// The first file a program opens then gets descriptor 1, and prints land in it.
+fn save() -> bool needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    {
+        let fd: std.os.Fd = std.sys.Fs.open("data", std.sys.OpenHow.Truncate)?
+        defer std.sys.close_quiet(move fd)
+        std.sys.Fs.write_all(fd, "record\n")?
+        let _ = try { std.sys.Stdio.write_out("progress: saved\n")? } catch { std.sys.IoError { .. } => () }
+    }
+    std.sys.Fs.read_text("data")? == "record\n"
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try { if save()? { 0 } else { 3 } } catch { _ => 1 }
+    }
+}

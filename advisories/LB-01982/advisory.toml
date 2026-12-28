@@ -1,0 +1,14 @@
+id = "LB-01982"
+title = "mut on an if or match argument writes to a copy"
+class = "miscompile"
+severity = "critical"
+issue = 1982
+upstream_state = "closed"
+fix_pr = 4709
+detector = true
+summary = "`f(mut if c { a } else { b })` and the `match` form pass a temporary copy. Whatever `f` writes is lost."
+workaround = "Call the function inside each branch."
+
+[repro]
+fixed_refusals = ["invalid_inout_argument"]
+affected_refusals = []

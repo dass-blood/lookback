@@ -1,0 +1,14 @@
+id = "LB-05243"
+title = "Prints go into the first opened file when stdout is closed"
+class = "data-loss"
+severity = "critical"
+issue = 5243
+upstream_state = "closed"
+fix_pr = 5286
+summary = "A program started with stdout or stderr closed gets that descriptor number for the first file it opens. Everything it prints is then written into that file."
+workaround = "Never start the program with a closed descriptor. Redirect to /dev/null instead."
+
+[repro]
+closed_stdout = true
+fixed_refusals = []
+affected_refusals = []
