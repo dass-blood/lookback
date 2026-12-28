@@ -1,0 +1,198 @@
+import json
+import os
+import subprocess
+import unittest
+
+from lookback import db, project
+
+from .helpers import REPO, TempCase, lookback, lookback_json
+
+LOCK = """Lock {
+  deps: [
+    LockedDep {
+      name: "diff"
+      url: "https://github.com/anomalyco/blood.git"
+      ref: "refs/tags/v%s"
+      path: "pkg/diff"
+    }
+  ]
+}
+"""
+
+
+def ids(rows):
+    return {r["id"] for r in rows}
+
+
+class Check(TempCase):
+    def pin(self, version, extra=""):
+        self.write("package.blood", f'Package {{ name: "app", toolchain: "{version}"{extra} }}\n')
+
+    def test_reads_the_pin(self):
+        self.pin("0.0.25")
+        code, got = lookback_json("check", self.dir)
+        self.assertEqual((code, got["version"], got["version_from"]), (0, "0.0.25", "package.blood"))
+        self.assertIn("LB-00917", ids(got["advisories"]))
+        self.assertNotIn("LB-04410", ids(got["advisories"]))
+
+    def test_workspace_pin_wins_from_a_member_folder(self):
+        self.write("workspace.blood", 'Workspace {\n  members: ["app"]\n  // toolchain: "0.0.19"\n  toolchain: "0.0.24"\n}\n')
+        self.write("app/package.blood", 'Package { name: "app" }\n')
+        _, got = lookback_json("check", self.dir / "app")
+        self.assertEqual((got["version"], got["version_from"]), ("0.0.24", "workspace.blood"))
+
+    def test_lock_is_used_without_a_pin(self):
+        self.write("package.blood", 'Package { name: "app", deps: [Dep { name: "diff", source: .Blood }] }\n')
+        self.write("package.lock", LOCK % "0.0.23")
+        _, got = lookback_json("check", self.dir)
+        self.assertEqual((got["version"], got["version_from"]), ("0.0.23", "package.lock"))
+        self.assertIn("LB-05233", ids(got["advisories"]))
+
+    def test_package_advisory_follows_the_locked_release(self):
+        self.pin("0.0.25", ', deps: [Dep { name: "diff", source: .Blood }]')
+        self.assertNotIn("LB-05233", ids(lookback_json("check", self.dir)[1]["advisories"]))
+        self.write("package.lock", LOCK % "0.0.23")
+        row = [a for a in lookback_json("check", self.dir)[1]["advisories"] if a["id"] == "LB-05233"]
+        self.assertEqual(row[0]["measured_on"], "0.0.23")
+
+    def test_package_advisory_needs_the_package(self):
+        self.pin("0.0.23")
+        self.assertNotIn("LB-05233", ids(lookback_json("check", self.dir)[1]["advisories"]))
+
+    def test_version_flag_without_a_project(self):
+        code, got = lookback_json("check", self.dir, "--version", "v0.0.23")
+        self.assertEqual((code, got["version"]), (0, "0.0.23"))
+        note = [a["note"] for a in got["advisories"] if a["id"] == "LB-05233"]
+        self.assertIn("diff", note[0])
+
+    def test_hints(self):
+        self.pin("0.0.25")
+        self.write("src/app.blood", "namespace app\nfn f() { g(v, h(mut v)) }\n")
+        code, got = lookback_json("check", self.dir)
+        first = got["advisories"][0]
+        self.assertEqual(first["id"], "LB-00917")
+        self.assertEqual((first["hints"][0]["path"], first["hints"][0]["line"]), ("src/app.blood", 2))
+        _, out, _ = lookback("check", self.dir)
+        self.assertIn("hint: src/app.blood:2:", out)
+        self.assertIn("They can be wrong", out)
+
+    def test_fail_on(self):
+        self.pin("0.0.25")
+        self.assertEqual(lookback("check", self.dir)[0], 0)
+        self.assertEqual(lookback("check", self.dir, "--fail-on", "critical")[0], 1)
+        self.assertEqual(lookback("check", self.dir, "--fail-on", "high", "--hits-only")[0], 0)
+        self.write("app.blood", "fn f() { g(v, h(mut v)) }\n")
+        self.assertEqual(lookback("check", self.dir, "--fail-on", "high", "--hits-only")[0], 1)
+        self.assertEqual(
+            lookback("check", self.dir, "--fail-on", "high", "--hits-only", "--ignore", "LB-00917")[0], 0)
+
+    def test_unmeasured_release(self):
+        self.pin("0.0.99")
+        code, out, _ = lookback("check", self.dir)
+        self.assertEqual(code, 0)
+        self.assertIn("No measurements", out)
+        self.assertFalse(lookback_json("check", self.dir)[1]["measured"])
+        code, _, err = lookback("check", self.dir, "--fail-on", "critical")
+        self.assertEqual(code, 2)
+        self.assertIn("no measurements for Blood 0.0.99", err)
+
+    def test_errors(self):
+        self.assertEqual(lookback("check", self.dir / "missing")[0], 2)
+        self.write("package.blood", 'Package { name: "app" }\n')
+        code, _, err = lookback("check", self.dir)
+        self.assertEqual(code, 2)
+        self.assertIn("does not pin a toolchain", err)
+        self.assertEqual(lookback("check", self.dir, "--version", "latest")[0], 2)
+        self.assertEqual(lookback("check", self.dir, "--version", "0.0.25", "--ignore", "LB-1")[0], 2)
+
+    def test_store_and_dependencies_are_not_scanned(self):
+        self.pin("0.0.25")
+        self.write(".blood/x.blood", "g(v, h(mut v))")
+        self.write("node_modules/x.blood", "g(v, h(mut v))")
+        self.assertEqual(project.read_sources(self.dir), [])
+
+
+class Diff(unittest.TestCase):
+    def test_23_to_24(self):
+        code, got = lookback_json("diff", "0.0.23", "0.0.24")
+        self.assertEqual(code, 0)
+        self.assertEqual(ids(got["fixes"]), {"LB-05233", "LB-05243", "LB-05942", "LB-05944"})
+        self.assertEqual(ids(got["introduces"]), {"LB-08021", "LB-08305", "LB-08418", "LB-09133"})
+        self.assertIn("LB-00917", ids(got["remains"]))
+
+    def test_groups_agree_with_the_matrix(self):
+        matrix = db.Matrix.load()
+        for old in matrix.releases:
+            for new in matrix.releases:
+                _, got = lookback_json("diff", old, new)
+                for a in db.load():
+                    before = matrix.status(a.id, old) == "affected"
+                    after = matrix.status(a.id, new) == "affected"
+                    want = {(True, False): "fixes", (True, True): "remains", (False, True): "introduces"}.get((before, after))
+                    if "untestable" in (matrix.status(a.id, old), matrix.status(a.id, new)):
+                        want = "unknown"
+                    found = [g for g in ("fixes", "remains", "introduces", "unknown") if a.id in ids(got[g])]
+                    self.assertEqual(found, [want] if want else [], (a.id, old, new))
+
+    def test_text(self):
+        _, out, _ = lookback("diff", "v0.0.24", "v0.0.25")
+        self.assertIn("Fixed: 1\n  LB-08021", out)
+        self.assertIn("Introduced: 0", out)
+
+    def test_unmeasured_release(self):
+        code, _, err = lookback("diff", "0.0.25", "0.0.99")
+        self.assertEqual(code, 2)
+        self.assertIn("0.0.99", err)
+
+
+class List(unittest.TestCase):
+    def test_all(self):
+        _, got = lookback_json("list")
+        self.assertEqual(ids(got["advisories"]), {a.id for a in db.load()})
+
+    def test_by_class(self):
+        for cls in db.CLASSES:
+            _, got = lookback_json("list", "--class", cls)
+            self.assertTrue(got["advisories"])
+            self.assertEqual({a["class"] for a in got["advisories"]}, {cls})
+
+    def test_unknown_class(self):
+        self.assertEqual(lookback("list", "--class", "nope")[0], 2)
+
+
+class Entrypoints(TempCase):
+    def test_script(self):
+        done = subprocess.run([REPO / "bin/lookback", "list"], capture_output=True, text=True, cwd=self.dir)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("LB-00917", done.stdout)
+
+    def run_action(self, **inputs):
+        """Runs the shell block of action.yml the way a runner would."""
+        text = (REPO / "action.yml").read_text()
+        script = text.split("run: |\n", 1)[1]
+        env = {"PATH": os.environ["PATH"], "GITHUB_ACTION_PATH": str(REPO),
+               "LOOKBACK_PATH": str(self.dir), "LOOKBACK_VERSION": "", "LOOKBACK_FAIL_ON": "",
+               "LOOKBACK_HITS_ONLY": "false", "LOOKBACK_IGNORE": "", **inputs}
+        for name in env:
+            if name.startswith("LOOKBACK_"):
+                self.assertIn(name + ":", text)
+        return subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True)
+
+    def test_action(self):
+        self.write("package.blood", 'Package { name: "app", toolchain: "0.0.25" }\n')
+        self.assertEqual(self.run_action().returncode, 0)
+        self.assertEqual(self.run_action(LOOKBACK_FAIL_ON="critical").returncode, 1)
+        self.assertEqual(self.run_action(LOOKBACK_FAIL_ON="critical", LOOKBACK_HITS_ONLY="true").returncode, 0)
+        self.assertEqual(self.run_action(LOOKBACK_FAIL_ON="critical", LOOKBACK_VERSION="0.0.99").returncode, 2)
+        self.assertEqual(
+            self.run_action(LOOKBACK_FAIL_ON="critical",
+                            LOOKBACK_IGNORE="LB-00917 LB-05452").returncode, 0)
+
+    def test_json_is_valid_for_every_release(self):
+        for version in db.Matrix.load().releases:
+            _, out, _ = lookback("check", self.dir, "--version", version, "--json")
+            self.assertEqual(json.loads(out)["version"], version)
+
+
+if __name__ == "__main__":
+    unittest.main()
