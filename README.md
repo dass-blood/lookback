@@ -103,6 +103,8 @@ Without Python, take the archive for your system from the [releases page](https:
 
 lookback is written in Python so that it doesn't depend on the compiler it checks.
 
+For a coding agent, `npx skills add dass-blood/lookback` installs [`skills/lookback/SKILL.md`](skills/lookback/SKILL.md), a one-page reference for the commands, the CI flags and the limits.
+
 ## Commands
 
 ### check

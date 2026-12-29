@@ -116,7 +116,7 @@ jobs:
           pip install --disable-pip-version-check build==1.6.1
           python -m build
           tar -tzf dist/*.tar.gz > "$RUNNER_TEMP/sdist-files"
-          if grep -E '^[^/]+/(site|\.github|assets)/' "$RUNNER_TEMP/sdist-files"; then
+          if grep -E '^[^/]+/(site|\.github|assets|skills)/' "$RUNNER_TEMP/sdist-files"; then
             exit 1
           fi
       - name: Install each in a fresh environment and run it elsewhere
