@@ -1,8 +1,19 @@
+![lookback: compare compiler bugs across releases](assets/banner.png)
+
+[![CI](https://github.com/dass-blood/lookback/actions/workflows/ci.yml/badge.svg)](https://github.com/dass-blood/lookback/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-online-F1BB65)](https://dass-blood.github.io/lookback/)
+[![Latest release](https://img.shields.io/github/v/release/dass-blood/lookback?display_name=tag)](https://github.com/dass-blood/lookback/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
+[![Blood 0.0.19-0.0.26](https://img.shields.io/badge/blood-0.0.19--0.0.26-555)](#what-was-measured)
+
 # lookback
 
 Known bugs in [Blood](https://github.com/anomalyco/blood) releases, each with a small program that shows it, and a CLI that tells you which ones apply to the release you pin.
 
 Blood ships a release almost every day, and some of its bugs are silent: the program compiles and returns the wrong value. The issue tracker says when a bug was reported and closed. It doesn't say which releases have it. lookback runs a repro on every release and records what happened.
+
+[Documentation](https://dass-blood.github.io/lookback/) · [Contributing](CONTRIBUTING.md) · [Releases](https://github.com/dass-blood/lookback/releases)
 
 ```
 $ lookback diff 0.0.25 0.0.26
@@ -26,12 +37,25 @@ Still affected: 14
 
 ## Install
 
-You need Python 3.11 or newer. There are no other dependencies.
+With Python 3.11 or newer. There are no other dependencies.
+
+```sh
+uvx --from git+https://github.com/dass-blood/lookback lookback list    # run it once
+pip install git+https://github.com/dass-blood/lookback                 # or install it
+```
+
+lookback is not on PyPI. The package called `lookback` there is something else.
+
+It also runs from a checkout, without installing anything:
 
 ```sh
 git clone https://github.com/dass-blood/lookback
 lookback/bin/lookback list
 ```
+
+On Windows that is `python lookback\bin\lookback list`.
+
+Without Python, take the archive for your system from the [releases page](https://github.com/dass-blood/lookback/releases). It brings its own Python. Unpack it anywhere and run `bin/lookback`, or `bin\lookback.cmd` on Windows. There are archives for Linux, macOS and Windows, each for x86_64 and arm64, and `SHA256SUMS.txt` has their checksums. The macOS ones are not notarized. If macOS blocks a download from the browser, run `xattr -dr com.apple.quarantine` on the unpacked folder.
 
 lookback is written in Python so that it doesn't depend on the compiler it checks.
 
@@ -92,7 +116,7 @@ Runs every repro and compares the result with the matrix. It exits 1 if they dif
 ## GitHub Action
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7
 - uses: dass-blood/lookback@main
   with:
     fail-on: high
@@ -158,6 +182,8 @@ Severity is a judgement made here, not upstream's label. Critical and high are s
 
 ## Adding an advisory
 
+[CONTRIBUTING.md](CONTRIBUTING.md) goes through it step by step. In short:
+
 Each one is a folder, `advisories/LB-<issue number in five digits>/`:
 
 - `advisory.toml` has the title, class, severity, summary and workaround.
@@ -194,7 +220,7 @@ All of them except `scaffold` take `--json`.
 python3 -m unittest
 ```
 
-One test runs every repro on a real toolchain and compares it with the matrix. It uses `blood` from `PATH`, or the binaries in `LOOKBACK_BLOOD` (separated by colons), and is skipped if there is none. `LOOKBACK_OFFLINE=1` skips the package repros.
+One test runs every repro on a real toolchain and compares it with the matrix. It uses `blood` from `PATH`, or the binaries in `LOOKBACK_BLOOD` (separated by colons, or by semicolons on Windows), and is skipped if there is none. `LOOKBACK_OFFLINE=1` skips the package repros.
 
 ## License
 
