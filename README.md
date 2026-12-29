@@ -89,11 +89,12 @@ These are hints. They match tokens and know nothing about types, so they can be 
 | `--fail-on LEVEL` | exit 1 if an advisory is `low`, `medium`, `high`, `critical` or worse |
 | `--hits-only` | with `--fail-on`, count only advisories that have a hint |
 | `--ignore ID` | leave an advisory out, repeatable |
+| `--max-hints N` | print at most N hints per advisory, 5 by default |
 | `--json` | machine-readable output, also for the other commands |
 
 Every measured release has at least one critical advisory, so plain `--fail-on critical` always fails today. In CI, use `--hits-only`, or `--ignore` what you have looked at.
 
-Exit codes: 0 fine, 1 `--fail-on` matched, 2 error. With `--fail-on`, a release that has no measurements is an error, not a pass.
+Exit codes: 0 fine, 1 `--fail-on` matched, 2 error. With `--fail-on`, a release that has no measurements is an error, not a pass. That goes for the locked release of `sql` or `diff` too.
 
 ### diff
 
@@ -111,7 +112,7 @@ lookback verify --blood ~/blood-0.0.24/blood --blood ~/blood-0.0.25/blood
 lookback verify --blood ./new/blood --update
 ```
 
-Runs every repro and compares the result with the matrix. It exits 1 if they differ. `--update` writes the results, which is how a new release is added. One release takes about 15 seconds on a 12-thread desktop once Blood's packages are in its cache. `--offline` skips the two repros that download packages.
+Runs every repro and compares the result with the matrix. It exits 1 if they differ. `--update` writes the results, which is how a new release is added. It refuses to mix platforms, so the matrix here only takes results from Linux x86_64. One release takes about 15 seconds on a 12-thread desktop once Blood's packages are in its cache. `--offline` skips the two repros that download packages.
 
 ## GitHub Action
 

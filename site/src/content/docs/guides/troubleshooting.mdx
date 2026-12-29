@@ -25,6 +25,8 @@ lookback diff 0.0.23 0.0.24
 
 For a newer pin, update your Lookback checkout or installation and confirm the release appears. Do not substitute an older release as proof about your pin.
 
+The same rule covers `sql` and `diff`, which are checked by the release in `package.lock`. If that one is unmeasured, lock a measured release or use `--ignore` for the advisories of that package.
+
 ## failing (--fail-on critical)
 
 The threshold matched. Read the ID and inspect its repro. By default even advisories without a source hint count. To reproduce a policy that gates only on hints, rerun from the project root.
@@ -46,6 +48,10 @@ lookback verify --blood ~/blood-0.0.25/blood --only LB-00917
 ## untestable
 
 Read the evidence. A failed control, unknown diagnostic, timeout or failed `blood pkg lock` prevents a reliable verdict. Restore network access for package repros or use `lookback verify --offline` to skip them. A skipped case provides no new evidence.
+
+## the matrix was measured on linux-x86_64
+
+`lookback verify --update` does not add results from another platform. Run it on Linux x86_64, or leave out `--update` to compare only.
 
 ## not the binary the matrix was recorded with
 

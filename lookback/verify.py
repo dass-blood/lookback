@@ -40,6 +40,8 @@ class VerifyError(Exception):
 def _environment():
     env = dict(os.environ)
     env.pop("BLOOD_STD_STORE", None)
+    # Every repro is a package called `repro`, so they can't share one store.
+    env.pop("BLOOD_DB", None)
     # Run the binary we were given, whatever a manifest nearby pins.
     env["BLOOD_TOOLCHAIN"] = "local"
     env["BLOOD_NO_VERDICT_CACHE"] = "1"
@@ -56,11 +58,14 @@ def _kill(process):
 
 def _run(command, cwd):
     """(exit code or None after a timeout, stdout, stderr)"""
-    process = subprocess.Popen(
-        command, cwd=cwd, env=_environment(), encoding="utf-8", errors="replace",
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        start_new_session=True,
-    )
+    try:
+        process = subprocess.Popen(
+            command, cwd=cwd, env=_environment(), encoding="utf-8", errors="replace",
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            start_new_session=True,
+        )
+    except OSError as e:
+        raise VerifyError(f"cannot run {command[0]}: {e.strerror}") from None
     try:
         out, err = process.communicate(timeout=TIMEOUT)
     except subprocess.TimeoutExpired:

@@ -8,6 +8,7 @@ from pathlib import Path
 from . import __version__, db, detect, project, verify
 
 OK, FOUND, ERROR = 0, 1, 2
+INTERRUPTED = 130
 
 
 class Failure(Exception):
@@ -20,6 +21,12 @@ def _emit(data):
 
 def _tag(advisory):
     return f"{advisory.id}  {advisory.severity:<8}  {advisory.cls}"
+
+
+def positive(text):
+    if not text.isascii() or not text.isdigit() or int(text) == 0:
+        raise argparse.ArgumentTypeError(f"not a positive number: {text}")
+    return int(text)
 
 
 def _measured(matrix, version):
@@ -48,6 +55,8 @@ def _applicable(advisories, matrix, version, found):
             locked = found.packages.get(a.package) if found else None
             if locked and locked in matrix.data["releases"]:
                 release = locked
+            elif locked:
+                note = f"`{a.package}` is locked to {locked}, which has no measurements"
             if not found:
                 note = f"applies if you use the `{a.package}` package"
         if matrix.status(a.id, release) == "affected":
@@ -71,7 +80,14 @@ def cmd_check(args, advisories, matrix):
     unknown_ids = set(args.ignore) - {a.id for a in advisories}
     if unknown_ids:
         raise Failure(f"--ignore: no such advisory: {', '.join(sorted(unknown_ids))}")
-    rows = [r for r in _applicable(advisories, matrix, version, found) if r[0].id not in args.ignore]
+    advisories = [a for a in advisories if a.id not in args.ignore]
+    # The compiler's release stands in for these, which is a guess.
+    locks = {a.package: found.packages.get(a.package) for a in advisories if a.package} if found else {}
+    guessed = {name: v for name, v in sorted(locks.items()) if v and v not in matrix.data["releases"]}
+    if guessed and args.fail_on:
+        raise Failure("no measurements for " + ", ".join(f"`{name}` {v}" for name, v in guessed.items())
+                      + " in package.lock. Lock a measured release, or --ignore the advisories of the package.")
+    rows = list(_applicable(advisories, matrix, version, found))
     scan = args.path or root
     sources = project.read_sources(scan) if scan and rows else []
     rows = [(a, release, note, detect.run(a.id, sources)) for a, release, note in rows]
@@ -96,7 +112,7 @@ def cmd_check(args, advisories, matrix):
                  "hints": [vars(h) for h in hits]}
                 for a, release, note, hits in rows
             ],
-            "untestable": untestable, "failing": failing,
+            "untestable": untestable, "unmeasured_packages": guessed, "failing": failing,
         })
         return FOUND if failing else OK
 
@@ -120,6 +136,8 @@ def cmd_check(args, advisories, matrix):
             print(f"  hint: {len(hits) - args.max_hints} more")
     if any(r[3] for r in rows):
         print("\nHints come from token patterns. They can be wrong, and no hint does not mean safe.")
+    for name, locked in guessed.items():
+        print(f"\nNo measurements for `{name}` {locked} from package.lock. Used the results of {version} instead.")
     if untestable:
         print(f"\nCould not be measured on {version}: {', '.join(untestable)}")
     if failing:
@@ -189,6 +207,12 @@ def cmd_verify(args, advisories, matrix):
         if version in {v for v, _ in binaries.values()}:
             raise Failure(f"two binaries say they are Blood {version}")
         binaries[blood] = version, info
+    if args.update:
+        measured_on = {r["platform"] for r in matrix.data["releases"].values()}
+        for _, info in binaries.values():
+            if measured_on - {info["platform"]}:
+                raise Failure(f"--update: the matrix was measured on {', '.join(sorted(measured_on))}, "
+                              f"this is {info['platform']}")
     results = verify.run_all(advisories, list(binaries), args.jobs)
 
     reports, mismatches = [], 0
@@ -270,7 +294,7 @@ def _parser():
     c.add_argument("--hits-only", action="store_true",
                    help="with --fail-on, count only advisories with a matching pattern")
     c.add_argument("--ignore", action="append", default=[], metavar="ID", help="leave out an advisory")
-    c.add_argument("--max-hints", type=int, default=5, metavar="N", help="hints per advisory (default 5)")
+    c.add_argument("--max-hints", type=positive, default=5, metavar="N", help="hints per advisory (default 5)")
     c.add_argument("--json", action="store_true")
     c.set_defaults(run=cmd_check)
 
@@ -285,7 +309,8 @@ def _parser():
     v.add_argument("--only", action="append", metavar="ID", help="run only this advisory, repeatable")
     v.add_argument("--offline", action="store_true", help="skip repros that download packages")
     v.add_argument("--update", action="store_true", help="write the results to the matrix")
-    v.add_argument("--jobs", type=int, default=max(1, min(6, (os.cpu_count() or 2) // 2)), metavar="N")
+    v.add_argument("--jobs", type=positive, default=max(1, min(6, (os.cpu_count() or 2) // 2)), metavar="N",
+                   help="repros to run at the same time (default %(default)s)")
     v.add_argument("--matrix", type=Path, default=db.MATRIX, help=argparse.SUPPRESS)
     v.add_argument("--json", action="store_true")
     v.set_defaults(run=cmd_verify)
@@ -304,15 +329,27 @@ def tolerate_odd_characters():
             stream.reconfigure(errors="backslashreplace")
 
 
-def main(argv=None):
-    tolerate_odd_characters()
-    args = _parser().parse_args(argv)
+def guard(prog, command, *errors):
+    """Runs a command and turns what can go wrong into a message and an exit code."""
     try:
-        matrix = db.Matrix.load(getattr(args, "matrix", db.MATRIX))
-        return args.run(args, db.load(), matrix)
-    except (Failure, db.DatabaseError, verify.VerifyError) as e:
-        print(f"lookback: {e}", file=sys.stderr)
-        return ERROR
+        code = command()
+        # A closed pipe shows up here instead of when Python exits.
+        if sys.stdout:
+            sys.stdout.flush()
+        return code
     except BrokenPipeError:
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return ERROR
+    except KeyboardInterrupt:
+        print(f"{prog}: interrupted", file=sys.stderr)
+        return INTERRUPTED
+    except (Failure, db.DatabaseError, verify.VerifyError, OSError, *errors) as e:
+        print(f"{prog}: {e}", file=sys.stderr)
+        return ERROR
+
+
+def main(argv=None):
+    tolerate_odd_characters()
+    args = _parser().parse_args(argv)
+    return guard("lookback", lambda: args.run(
+        args, db.load(), db.Matrix.load(getattr(args, "matrix", db.MATRIX))))

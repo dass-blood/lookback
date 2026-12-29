@@ -68,8 +68,11 @@ class Advisory:
 
 
 def _parse(path):
-    with open(path, "rb") as f:
-        raw = tomllib.load(f)
+    try:
+        with open(path, "rb") as f:
+            raw = tomllib.load(f)
+    except ValueError as e:
+        raise DatabaseError(f"{path}: {e}") from None
     problems = []
     for key, kind in REQUIRED.items():
         if type(raw.get(key)) is not kind:
@@ -133,6 +136,8 @@ class Matrix:
             return cls(json.loads(Path(path).read_text(encoding="utf-8")))
         except FileNotFoundError:
             return cls()
+        except ValueError as e:
+            raise DatabaseError(f"{path}: {e}") from None
 
     def save(self, path=MATRIX):
         text = json.dumps(self.data, indent=2, sort_keys=True) + "\n"

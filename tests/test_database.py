@@ -3,8 +3,7 @@ import shutil
 import unittest
 
 from lookback import db, detect
-
-from .helpers import TempCase
+from tests.helpers import TempCase
 
 
 class Database(unittest.TestCase):
@@ -101,12 +100,21 @@ class Validation(TempCase):
     def test_missing_key(self):
         self.assert_refused(lambda t: t.replace("workaround", "summary2"), "workaround must be")
 
+    def test_broken_toml(self):
+        self.assert_refused(lambda t: t + "<<<<<<< HEAD\n", r"advisory\.toml: ")
+
     def test_wrong_issue_for_id(self):
         self.assert_refused(lambda t: t.replace("issue = 917", "issue = 918"), "issue number")
 
     def test_empty_database(self):
         with self.assertRaisesRegex(db.DatabaseError, "no advisories"):
             db.load(self.dir)
+
+
+class MatrixFile(TempCase):
+    def test_broken_json(self):
+        with self.assertRaisesRegex(db.DatabaseError, r"matrix\.json: "):
+            db.Matrix.load(self.write("matrix.json", "{"))
 
 
 class MatrixLabels(unittest.TestCase):

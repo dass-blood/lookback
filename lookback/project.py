@@ -26,6 +26,19 @@ def _code(path):
     return re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*', lambda m: m[1] or "", text)
 
 
+def _dep_names(code):
+    """The name of every `Dep { .. }`, wherever it stands among the fields."""
+    token = re.compile(r'\bname\s*:\s*"([^"]+)"|"(?:\\.|[^"\\])*"|[{}]')
+    for dep in re.finditer(r"\bDep\s*\{", code):
+        depth = 1
+        for m in token.finditer(code, dep.end()):
+            depth += {"{": 1, "}": -1}.get(m[0], 0)
+            if depth == 0:
+                break
+            if m[1] and depth == 1:
+                yield m[1]
+
+
 def find_root(start):
     """The nearest workspace.blood at or above `start`, else the nearest package.blood."""
     start = Path(start).resolve()
@@ -49,7 +62,7 @@ def load(root):
                 project.version, project.version_from = pin[1], name
     for path in _walk(root):
         if path.name == "package.blood":
-            for name in re.findall(r'\bDep\s*\{\s*name\s*:\s*"([^"]+)"', _code(path)):
+            for name in _dep_names(_code(path)):
                 project.packages.setdefault(name, None)
     lock = root / "package.lock"
     if lock.is_file():
@@ -71,8 +84,10 @@ def _walk(root):
     for folder, dirs, files in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
         for name in sorted(files):
-            if name.endswith(".blood"):
-                yield Path(folder, name)
+            path = Path(folder, name)
+            # Not a dangling link, and not a pipe that would block the read.
+            if name.endswith(".blood") and path.is_file():
+                yield path
 
 
 def read_sources(root):
