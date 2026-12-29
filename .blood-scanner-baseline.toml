@@ -1,0 +1,38 @@
+# Accepted blood-scanner findings for multi-version compiler bug reproducers.
+# These advisory packages are intentionally unpinned and lockfile-free so
+# `lookback verify` can run them across Blood releases 0.0.19 through 0.0.26.
+
+[[suppress]]
+rule = "LOCKFILE_MISSING"
+path = "advisories/LB-05233/package.blood"
+reason = "Multi-version compiler bug reproducer run across Blood releases 0.0.19-0.0.26 without a single-release lockfile."
+owner = "Jacer Omri"
+expires = "2027-12-31"
+
+[[suppress]]
+rule = "TOOLCHAIN_UNPINNED"
+path = "advisories/LB-05233/package.blood"
+reason = "Multi-version compiler bug reproducer tested against many Blood releases by `lookback verify`."
+owner = "Jacer Omri"
+expires = "2027-12-31"
+
+[[suppress]]
+rule = "FFI_DEP"
+path = "advisories/LB-05233/package.blood"
+reason = "Reproduces upstream Blood issue #5233 in the bundled std `diff` package, which requires `allow_ffi` and callbacks."
+owner = "Jacer Omri"
+expires = "2027-12-31"
+
+[[suppress]]
+rule = "LOCKFILE_MISSING"
+path = "advisories/LB-07622/package.blood"
+reason = "Multi-version compiler bug reproducer run across Blood releases 0.0.19-0.0.26 without a single-release lockfile."
+owner = "Jacer Omri"
+expires = "2027-12-31"
+
+[[suppress]]
+rule = "TOOLCHAIN_UNPINNED"
+path = "advisories/LB-07622/package.blood"
+reason = "Multi-version compiler bug reproducer tested against many Blood releases by `lookback verify`."
+owner = "Jacer Omri"
+expires = "2027-12-31"
