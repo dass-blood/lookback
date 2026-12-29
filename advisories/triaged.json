@@ -1,0 +1,10 @@
+{
+  "issues": [
+    {
+      "date": "2026-12-29",
+      "issue": 5454,
+      "reason": "copy_file on /proc writes an empty file: passed on all seven releases on Linux"
+    }
+  ],
+  "schema": 1
+}

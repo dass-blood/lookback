@@ -145,7 +145,7 @@ What this doesn't cover:
 - **All bugs.** This is a selection of upstream issues that could be reduced to one file. A release with no advisories would not be a release with no bugs.
 - **Upstream state.** Whether an issue is open or closed was copied on 2026-12-28. "Closed upstream, not fixed in a measured release" means the fix is on Blood's `dev` branch and no release has it yet.
 
-An issue that doesn't reproduce is left out. #5454 (`copy_file` on `/proc` writes an empty file) was tried and passed on all seven releases on this machine's kernel, so it isn't listed.
+An issue that doesn't reproduce is left out. #5454 (`copy_file` on `/proc` writes an empty file) was tried and passed on all seven releases on this machine's kernel, so it isn't listed. Issues left out this way are in [`advisories/triaged.json`](advisories/triaged.json).
 
 Severity is a judgement made here, not upstream's label. Critical and high are silent wrong results and lost data, by how ordinary the code is that triggers them. A missing check, valid code the compiler refuses, and simulator behaviour that differs from the real system are medium or low.
 
@@ -160,6 +160,26 @@ Each one is a folder, `advisories/LB-<issue number in five digits>/`:
 Some bugs are fixed by refusing the program, and some bugs are a wrong refusal. `fixed_refusals` and `affected_refusals` name the diagnostic codes for these. Any other refusal is `untestable`, so a syntax change in a later release doesn't pass for a fix.
 
 Then run `lookback verify --only LB-... --update` with each release and check in the matrix.
+
+### Triage
+
+`scripts/triage.py` helps to keep the database current. It reads GitHub and never writes to it. The token comes from `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth token`. It also works without one, at GitHub's lower rate limit.
+
+```sh
+scripts/triage.py scan --since 2026-12-28    # new upstream issues that could become advisories
+scripts/triage.py scaffold 9449 --dry-run    # draft one, --blood PATH also runs it
+scripts/triage.py ignore 5454 "why"          # leave an issue out of scan from now on
+scripts/triage.py sync                       # upstream_state and fix_pr that changed, --write updates them
+scripts/triage.py releases                   # releases that are not in the matrix
+scripts/triage.py releases --measure --update
+```
+
+- `scan` goes by labels and titles. It lists issues with Blood code first, and those that seem limited to another platform last. `--class`, `--state` and `--limit` narrow it down.
+- `scaffold` fills in what the issue says and copies its first Blood snippet. The class, severity and summary are guesses, and what is left to write is marked `TODO`. `--blood` runs code from the issue, so read it first.
+- `sync` exits 1 if something changed and `--write` was not given.
+- `releases --measure` downloads the official `linux-x86_64` archives to a temporary folder, about 150 MB each, and runs `lookback verify` with them. After adding an advisory, `--only LB-... --measure --update` measures it on every release.
+
+All of them except `scaffold` take `--json`.
 
 ## Tests
 

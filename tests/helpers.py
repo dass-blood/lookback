@@ -10,15 +10,19 @@ from lookback import cli
 REPO = Path(__file__).resolve().parent.parent
 
 
-def lookback(*args):
-    """Runs the CLI in this process: (exit code, stdout, stderr)."""
+def run(main, *args):
+    """Runs a CLI in this process: (exit code, stdout, stderr)."""
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
-            code = cli.main([str(a) for a in args])
+            code = main([str(a) for a in args])
         except SystemExit as e:
             code = e.code
     return code, out.getvalue(), err.getvalue()
+
+
+def lookback(*args):
+    return run(cli.main, *args)
 
 
 def lookback_json(*args):
