@@ -46,17 +46,25 @@ def _environment():
     return env
 
 
+def _kill(process):
+    """Stops a process and everything it started."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
+    else:
+        os.killpg(process.pid, signal.SIGKILL)
+
+
 def _run(command, cwd):
     """(exit code or None after a timeout, stdout, stderr)"""
     process = subprocess.Popen(
-        command, cwd=cwd, env=_environment(), text=True, errors="replace",
+        command, cwd=cwd, env=_environment(), encoding="utf-8", errors="replace",
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         start_new_session=True,
     )
     try:
         out, err = process.communicate(timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
+        _kill(process)
         process.communicate()
         return None, "", ""
     return process.returncode, out, err
@@ -149,7 +157,7 @@ def run_repro(advisory, blood):
             if code != 0:
                 return "untestable", "blood pkg lock " + ("timed out" if code is None else "failed")
         else:
-            Path(cwd, "package.blood").write_text(MANIFEST)
+            Path(cwd, "package.blood").write_text(MANIFEST, encoding="utf-8")
         if advisory.closed_stdout:
             return _run_with_closed_stdout(blood, cwd)
         code, out, err = _run([blood, "test", "--json"], cwd)
@@ -165,6 +173,8 @@ def run_repro(advisory, blood):
 
 
 def _run_with_closed_stdout(blood, cwd):
+    if os.name == "nt":
+        return "untestable", "needs a shell that can close stdout"
     program = os.path.join(cwd, "repro.bin")
     code, _, _ = _run([blood, "build", "repro.main", "-o", program], cwd)
     if code != 0:

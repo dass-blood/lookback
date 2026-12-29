@@ -57,7 +57,7 @@ class Database(unittest.TestCase):
 
     def test_repros_have_a_control_and_a_bug_test(self):
         for a in self.advisories:
-            text = a.repro.read_text()
+            text = a.repro.read_text(encoding="utf-8")
             self.assertTrue(text.startswith("namespace repro\n"), a.id)
             if a.closed_stdout:
                 self.assertIn("pub fn main()", text)
@@ -82,7 +82,7 @@ class Validation(TempCase):
         folder = self.dir / "LB-00917"
         shutil.copytree(db.ROOT / "LB-00917", folder)
         path = folder / "advisory.toml"
-        path.write_text(edit(path.read_text()))
+        path.write_text(edit(path.read_text(encoding="utf-8")))
         return self.dir
 
     def assert_refused(self, edit, message):

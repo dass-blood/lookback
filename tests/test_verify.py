@@ -1,11 +1,10 @@
 """Tests for `lookback verify`.
 
 The Live class needs a real toolchain. It takes the binaries in LOOKBACK_BLOOD
-(separated by colons), or `blood` from PATH. LOOKBACK_OFFLINE=1 skips the repros
+(separated like PATH), or `blood` from PATH. LOOKBACK_OFFLINE=1 skips the repros
 that download packages.
 """
 
-import json
 import os
 import shutil
 import unittest
@@ -14,7 +13,7 @@ from lookback import db, verify
 
 from .helpers import TempCase, lookback, lookback_json
 
-BINARIES = [b for b in os.environ.get("LOOKBACK_BLOOD", "").split(":") if b] or (
+BINARIES = [b for b in os.environ.get("LOOKBACK_BLOOD", "").split(os.pathsep) if b] or (
     ["blood"] if shutil.which("blood") else [])
 
 
@@ -64,11 +63,7 @@ class FakeBlood(TempCase):
 
     def blood(self, version, passing):
         report = {"choices": [choice("control: a"), choice("bug: b", "Complete" if passing else "Failed", "assert failed")]}
-        path = self.write(f"blood-{version}", "#!/bin/sh\n"
-                          f'if [ "$1" = --version ]; then echo "blood {version} (test)"; exit; fi\n'
-                          f"cat <<'EOF'\n{json.dumps(report)}\nEOF\n")
-        path.chmod(0o755)
-        return path
+        return self.write_blood(f"blood-{version}", version, report)
 
     def test_update_then_mismatch(self):
         matrix = self.dir / "matrix.json"
@@ -89,8 +84,7 @@ class FakeBlood(TempCase):
     def test_errors(self):
         self.assertEqual(lookback("verify", "--blood", self.dir / "none")[0], 2)
         self.assertEqual(lookback("verify", "--only", "LB-1")[0], 2)
-        not_blood = self.write("other", "#!/bin/sh\necho hello\n")
-        not_blood.chmod(0o755)
+        not_blood = self.program("other", "#!/bin/sh\necho hello\n", "@echo hello\n")
         self.assertIn("--version printed", lookback("verify", "--blood", not_blood)[2])
 
 

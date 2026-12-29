@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 import zlib
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PureWindowsPath
 
 from . import cli, db, github, verify
 from .cli import ERROR, FOUND, OK, Failure
@@ -158,7 +158,7 @@ def tracked(root):
 
 def load_triaged(root):
     try:
-        data = json.loads((root / "triaged.json").read_text())
+        data = json.loads((root / "triaged.json").read_text(encoding="utf-8"))
         return {entry["issue"]: entry for entry in data["issues"]}
     except FileNotFoundError:
         return {}
@@ -168,7 +168,8 @@ def load_triaged(root):
 
 def save_triaged(root, entries):
     data = {"issues": [entries[n] for n in sorted(entries)], "schema": 1}
-    (root / "triaged.json").write_text(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+    text = json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    (root / "triaged.json").write_text(text, encoding="utf-8", newline="\n")
 
 
 def _connect(args):
@@ -259,7 +260,7 @@ def _find_packages(api, code, title):
 def _manifest(packages, advisories):
     for a in advisories:
         if [a.package] == packages:
-            return (a.directory / "package.blood").read_text()
+            return (a.directory / "package.blood").read_text(encoding="utf-8")
     deps = "".join(f'        Dep {{ name: "{name}", source: .Blood }}\n' for name in packages)
     return f'Package {{\n    name: "repro"\n    deps: [\n{deps}    ]\n}}\n'
 
@@ -351,7 +352,7 @@ def cmd_scaffold(args):
         draft = Path(temp, folder.name)
         draft.mkdir()
         for name, text in files.items():
-            (draft / name).write_text(text)
+            (draft / name).write_text(text, encoding="utf-8", newline="\n")
         advisory = db._parse(draft / "advisory.toml")
         if args.dry_run:
             for name, text in files.items():
@@ -408,7 +409,8 @@ def cmd_sync(args):
     if args.write:
         for a, changes in changed:
             path = a.directory / "advisory.toml"
-            path.write_text(_edit(path.read_text(), changes))
+            text = _edit(path.read_text(encoding="utf-8"), changes)
+            path.write_text(text, encoding="utf-8", newline="\n")
             db._parse(path)
     if args.json:
         cli._emit({"repo": args.repo, "checked": len(advisories), "missing": missing, "written": args.write,
@@ -483,8 +485,9 @@ def extract(archive, folder):
     try:
         with tarfile.open(archive, "r:gz") as tar:
             for member in tar:
-                path = PurePosixPath(member.name)
-                if path.is_absolute() or ".." in path.parts or not (member.isfile() or member.isdir()):
+                # Splits at both slashes and knows drive letters.
+                path = PureWindowsPath(member.name)
+                if path.anchor or ".." in path.parts or not (member.isfile() or member.isdir()):
                     raise Failure(f"{Path(archive).name}: refusing to unpack {member.name!r}")
             # Python 3.11 has this filter only since 3.11.4.
             tar.extraction_filter = getattr(tarfile, "data_filter", lambda member, _: member)
@@ -641,6 +644,7 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if not argv or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
         argv = ["scan", *argv]
+    cli.tolerate_odd_characters()
     args = _parser().parse_args(argv)
     try:
         return args.run(args)

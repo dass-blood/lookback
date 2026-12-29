@@ -22,7 +22,7 @@ class Project:
 
 def _code(path):
     """File contents without comments. Strings stay, since that is where the values are."""
-    text = path.read_text(errors="replace")
+    text = path.read_text(encoding="utf-8", errors="replace")
     return re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*', lambda m: m[1] or "", text)
 
 
@@ -81,5 +81,5 @@ def read_sources(root):
     sources = []
     for path in _walk(root) if root.is_dir() else [root]:
         if path.name not in MANIFESTS and path.stat().st_size <= MAX_SOURCE_BYTES:
-            sources.append(Source(str(path.relative_to(base)), path.read_text(errors="replace")))
+            sources.append(Source(path.relative_to(base).as_posix(), path.read_text(encoding="utf-8", errors="replace")))
     return sources

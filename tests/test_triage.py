@@ -15,7 +15,7 @@ from unittest import mock
 
 from lookback import db, github, triage
 
-from .helpers import REPO, TempCase, run
+from .helpers import WINDOWS, TempCase, fake_blood, run, script
 from .test_verify import choice
 
 BODY = """**Version**
@@ -258,7 +258,7 @@ class Scaffold(TriageCase):
                          ("LB-00007", "A sum is wrong", "miscompile", "high", 7, "open"))
         self.assertEqual(a.summary, 'The sum is \\"wrong\\" for 3.')
         self.assertEqual((a.fix_pr, a.package, a.network), (None, None, False))
-        text = a.repro.read_text()
+        text = a.repro.read_text(encoding="utf-8")
         self.assertTrue(text.startswith("namespace repro\n"))
         self.assertEqual(text.count("namespace"), 1)
         self.assertIn('test "control: adds" {', text)
@@ -270,18 +270,18 @@ class Scaffold(TriageCase):
     def test_text_that_needs_escaping(self):
         title = '[std] A \\ and a "quote"\x7f\x00 and \U0001f980 and\ttabs'
         folder, _ = self.draft(issue(7, title, body="C:\\temp \u2028 \ud800'''\"\"\""))
-        raw = tomllib.loads((folder / "advisory.toml").read_text())
+        raw = tomllib.loads((folder / "advisory.toml").read_text(encoding="utf-8"))
         self.assertEqual(raw["title"], 'A \\ and a "quote" and \U0001f980 and tabs')
         self.assertEqual(raw["summary"], "C:\\temp '''\"\"\"")
 
     def test_without_code_nothing_can_be_measured_by_accident(self):
         for number, body in ((7, "no code"), (8, fenced("pub fn main() {}"))):
-            text = (self.draft(issue(number, body=body))[0] / "repro.blood").read_text()
+            text = (self.draft(issue(number, body=body))[0] / "repro.blood").read_text(encoding="utf-8")
             self.assertIn('test "control: TODO" { assert false }', text)
             self.assertIn('test "bug: TODO" { assert false }', text)
 
     def test_missing_control(self):
-        text = (self.draft(issue(7, body=fenced('test "x" { assert false }')))[0] / "repro.blood").read_text()
+        text = (self.draft(issue(7, body=fenced('test "x" { assert false }')))[0] / "repro.blood").read_text(encoding="utf-8")
         self.assertIn('test "bug: x"', text)
         self.assertIn('test "control: TODO" { assert true }', text)
 
@@ -306,23 +306,23 @@ class Scaffold(TriageCase):
         folder, _ = self.draft(issue(7, body=fenced(code)))
         a = db._parse(folder / "advisory.toml")
         self.assertEqual((a.package, a.network), ("diff", True))
-        self.assertEqual((folder / "package.blood").read_text(), (self.dir / "LB-05233/package.blood").read_text())
+        self.assertEqual((folder / "package.blood").read_text(encoding="utf-8"), (self.dir / "LB-05233/package.blood").read_text(encoding="utf-8"))
 
     def test_other_packages(self):
         self.answer("contents/pkg", [{"name": name, "type": "dir"} for name in ("csv", "toml")])
         folder, _ = self.draft(issue(7, "[toml] x", body=fenced("fn f() { csv.a(); toml.b() }")))
         self.assertEqual(db._parse(folder / "advisory.toml").package, "toml")
         self.assertIn('Dep { name: "toml", source: .Blood }\n        Dep { name: "csv", source: .Blood }',
-                      (folder / "package.blood").read_text())
+                      (folder / "package.blood").read_text(encoding="utf-8"))
 
     def test_existing_advisory(self):
         path = self.advisory("LB-00917")
-        before = path.read_text()
+        before = path.read_text(encoding="utf-8")
         self.answer("issues/917", issue(917))
         code, _, err = self.triage("scaffold", 917)
         self.assertEqual(code, 2)
         self.assertIn("--force", err)
-        self.assertEqual(path.read_text(), before)
+        self.assertEqual(path.read_text(encoding="utf-8"), before)
         (path.parent / "package.blood").write_text("old")
         self.assertEqual(self.triage("scaffold", 917, "--force")[0], 0)
         self.assertEqual(db._parse(path).title, "A sum is wrong")
@@ -336,14 +336,9 @@ class Scaffold(TriageCase):
 
     def test_run_with_blood(self):
         report = {"choices": [choice("control: a"), choice("bug: b", "Failed", "blood trap: bounds_check in x")]}
-        folder, out = self.draft(issue(7), "--dry-run", "--blood", self.write_blood("0.0.99", report))
+        folder, out = self.draft(issue(7), "--dry-run", "--blood", self.write_blood("tools/blood", "0.0.99", report))
         self.assertIn("Blood 0.0.99: affected, trap, bounds_check", out)
         self.assertFalse(folder.exists())
-
-    def write_blood(self, version, report):
-        path = self.write("tools/blood", fake_blood(version, report))
-        path.chmod(0o755)
-        return path
 
     def test_errors(self):
         self.answer("issues/7", issue(7, pull_request={}))
@@ -364,7 +359,7 @@ class Scaffold(TriageCase):
     def test_no_draft_is_in_the_database(self):
         for a in db.load():
             for path in a.directory.iterdir():
-                self.assertNotIn("TODO", path.read_text(), path)
+                self.assertNotIn("TODO", path.read_text(encoding="utf-8"), path)
 
 
 class Sync(TriageCase):
@@ -384,24 +379,24 @@ class Sync(TriageCase):
 
     def test_report(self):
         self.close()
-        before = self.open.read_text()
+        before = self.open.read_text(encoding="utf-8")
         code, got = self.triage_json("sync")
         self.assertEqual((code, got["written"]), (1, False))
         self.assertEqual(got["drift"], [{"id": "LB-00917", "url": "https://github.com/anomalyco/blood/issues/917", "changes": {
             "upstream_state": {"from": "open", "to": "closed"}, "fix_pr": {"from": None, "to": 1120}}}])
-        self.assertEqual(self.open.read_text(), before)
+        self.assertEqual(self.open.read_text(encoding="utf-8"), before)
         self.assertIn("  fix_pr: none -> 1120\n", self.triage("sync")[1])
 
     def test_write(self):
         self.close()
-        self.open.write_text("# a comment\n" + self.open.read_text().replace('= "open"', '=  "open" # for now'))
-        before, other = self.open.read_text(), self.closed.read_text()
+        self.open.write_text("# a comment\n" + self.open.read_text(encoding="utf-8").replace('= "open"', '=  "open" # for now'))
+        before, other = self.open.read_text(encoding="utf-8"), self.closed.read_text(encoding="utf-8")
         code, out, _ = self.triage("sync", "--write")
         self.assertEqual(code, 0)
         self.assertIn("1 updated", out)
-        self.assertEqual(self.open.read_text(), before.replace(
+        self.assertEqual(self.open.read_text(encoding="utf-8"), before.replace(
             '=  "open" # for now\n', '=  "closed" # for now\nfix_pr = 1120\n'))
-        self.assertEqual(self.closed.read_text(), other)
+        self.assertEqual(self.closed.read_text(encoding="utf-8"), other)
         self.assertEqual(self.triage_json("sync")[1]["drift"], [])
 
     def test_reopened(self):
@@ -412,7 +407,7 @@ class Sync(TriageCase):
 
     def test_every_real_advisory_can_be_edited(self):
         for a in db.load():
-            text = (a.directory / "advisory.toml").read_text()
+            text = (a.directory / "advisory.toml").read_text(encoding="utf-8")
             state = "open" if a.upstream_state == "closed" else "closed"
             changes = {"upstream_state": (a.upstream_state, state)} | ({} if a.fix_pr else {"fix_pr": (None, 1)})
             want = tomllib.loads(text) | {"upstream_state": state, "fix_pr": a.fix_pr or 1}
@@ -428,7 +423,7 @@ class Ignore(TriageCase):
     def test_sorted_and_replaced(self):
         for number, reason in (("#30", "c"), (4, "b"), (30, "  d\n é ")):
             self.assertEqual(self.triage("ignore", number, reason)[0], 0)
-        text = (self.dir / "triaged.json").read_text()
+        text = (self.dir / "triaged.json").read_text(encoding="utf-8")
         data = json.loads(text)
         self.assertEqual([(e["issue"], e["reason"]) for e in data["issues"]], [(4, "b"), (30, "d é")])
         self.assertRegex(data["issues"][0]["date"], r"^\d{4}-\d\d-\d\d$")
@@ -451,12 +446,6 @@ class Ignore(TriageCase):
         self.assertEqual(set(entries) & triage.tracked(db.ROOT), set())
         for entry in entries.values():
             self.assertEqual(set(entry), {"issue", "reason", "date"})
-
-
-def fake_blood(version, report):
-    return ("#!/bin/sh\n"
-            f'if [ "$1" = --version ]; then echo "blood {version} (test)"; exit; fi\n'
-            f"cat <<'EOF'\n{json.dumps(report)}\nEOF\n")
 
 
 def pack(*members):
@@ -525,16 +514,17 @@ class Releases(TriageCase):
         return pack(("blood", fake_blood(version, {"choices": [
             choice("control: a"), choice("bug: b", seen, "assert failed")]})), ("std-store/x", "x"))
 
+    @unittest.skipIf(WINDOWS, "--measure is for Linux")
     def test_measure(self):
         self.answer("releases", [self.release("0.0.25", self.blood("0.0.25", True)), self.release("0.0.26")])
-        before = (self.dir / "matrix.json").read_text()
+        before = (self.dir / "matrix.json").read_text(encoding="utf-8")
         temp = self.dir / "temp"
         temp.mkdir()
         with mock.patch("tempfile.tempdir", str(temp)):
             code, got = self.triage_json("releases", "--measure")
             self.assertEqual((code, got["updated"]), (0, False))
             self.assertEqual([(r["version"], r["results"][0]["outcome"]) for r in got["reports"]], [("0.0.25", "ok")])
-            self.assertEqual((self.dir / "matrix.json").read_text(), before)
+            self.assertEqual((self.dir / "matrix.json").read_text(encoding="utf-8"), before)
             code, out, err = self.triage("releases", "--measure", "--update", "--jobs", 1)
         self.assertEqual(code, 0)
         self.assertIn("Blood 0.0.26 has no linux-x86_64 archive", err)
@@ -543,6 +533,7 @@ class Releases(TriageCase):
         self.assertEqual(list(temp.iterdir()), [])
         self.assertIn("nothing to measure", self.triage("releases", "--measure")[1])
 
+    @unittest.skipIf(WINDOWS, "--measure is for Linux")
     def test_offline_reports_what_it_skips(self):
         self.advisory("LB-05233")
         self.answer("releases", [self.release("0.0.25", self.blood("0.0.25"))])
@@ -573,6 +564,7 @@ class Releases(TriageCase):
         blood = ("blood", "x")
         for n, members in enumerate((
                 [blood, ("../escaped", "x")], [blood, ("std/../../escaped", "x")], [blood, (f"{self.dir}/escaped", "x")],
+                [blood, ("C:/escaped", "x")], [blood, ("std\\..\\..\\escaped", "x")],
                 [special("std", tarfile.SYMTYPE, ".."), blood], [special("std", tarfile.LNKTYPE, "/etc/passwd"), blood],
                 [special("std", tarfile.FIFOTYPE), blood])):
             target = self.dir / f"out{n}"
@@ -618,7 +610,7 @@ class Client(TriageCase):
         self.api().download(self.host + "/elsewhere", self.dir / "file")
         self.assertEqual([h.get("Authorization") for _, _, h in self.server.seen], ["Bearer secret", None, None])
         self.assertEqual(self.server.seen[0][2]["User-Agent"], "lookback")
-        self.assertEqual(json.loads((self.dir / "file").read_text()), {"ok": True})
+        self.assertEqual(json.loads((self.dir / "file").read_text(encoding="utf-8")), {"ok": True})
 
     def assert_error(self, answer, message, token="secret"):
         self.answer("x", answer)
@@ -653,14 +645,17 @@ class Client(TriageCase):
         self.assertIn("before it was complete", self.triage("scan")[2])
 
     def test_find_token(self):
-        gh = self.write("bin/gh", '#!/bin/sh\n[ "$1 $2" = "auth token" ] && echo from-gh\n')
-        gh.chmod(0o755)
+        gh = self.program("bin/gh", '#!/bin/sh\n[ "$1 $2" = "auth token" ] && echo from-gh\n',
+                          '@if "%~1 %~2"=="auth token" echo from-gh\n')
+        # Windows starts no process without these.
+        system = {name: os.environ[name] for name in ("SYSTEMROOT", "COMSPEC", "PATHEXT") if name in os.environ}
+        path = os.pathsep.join([str(gh.parent), *([] if WINDOWS else ["/usr/bin", "/bin"])])
         for env, want in (({"GITHUB_TOKEN": "a", "GH_TOKEN": "b"}, "a"), ({"GITHUB_TOKEN": "", "GH_TOKEN": "b"}, "b"),
                           ({}, "from-gh"), ({"PATH": str(self.dir)}, None)):
-            with mock.patch.dict(os.environ, {"PATH": f"{gh.parent}:/usr/bin:/bin", **env}, clear=True):
+            with mock.patch.dict(os.environ, {**system, "PATH": path, **env}, clear=True):
                 self.assertEqual(github.find_token(), want, env)
-        gh.write_text("#!/bin/sh\necho not logged in >&2\nexit 1\n")
-        with mock.patch.dict(os.environ, {"PATH": f"{gh.parent}:/usr/bin:/bin"}, clear=True):
+        self.program("bin/gh", "#!/bin/sh\necho not logged in >&2\nexit 1\n", "@echo not logged in>&2\n@exit /b 1\n")
+        with mock.patch.dict(os.environ, {**system, "PATH": path}, clear=True):
             self.assertIsNone(github.find_token())
 
 
@@ -672,10 +667,10 @@ class Arguments(TriageCase):
         self.assertEqual(self.server.seen, [])
 
     def test_script(self):
-        done = subprocess.run([REPO / "scripts/triage.py", "ignore", "--list"], capture_output=True, text=True, cwd=self.dir)
+        done = subprocess.run([*script("scripts/triage.py"), "ignore", "--list"], capture_output=True, text=True, cwd=self.dir)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("#5454", done.stdout)
-        done = subprocess.run([REPO / "scripts/triage.py", "--help"], capture_output=True, text=True)
+        done = subprocess.run([*script("scripts/triage.py"), "--help"], capture_output=True, text=True)
         self.assertEqual(done.returncode, 0)
         self.assertIn("scaffold", done.stdout)
 

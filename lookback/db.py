@@ -6,7 +6,11 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent / "advisories"
+_PACKAGE = Path(__file__).resolve().parent
+# A wheel has the database inside the package, a checkout has it next to the package.
+ROOT = _PACKAGE / "advisories"
+if not ROOT.is_dir():
+    ROOT = _PACKAGE.parent / "advisories"
 MATRIX = ROOT / "matrix.json"
 
 CLASSES = ("miscompile", "data-loss", "sim", "regression")
@@ -126,12 +130,13 @@ class Matrix:
     @classmethod
     def load(cls, path=MATRIX):
         try:
-            return cls(json.loads(Path(path).read_text()))
+            return cls(json.loads(Path(path).read_text(encoding="utf-8")))
         except FileNotFoundError:
             return cls()
 
     def save(self, path=MATRIX):
-        Path(path).write_text(json.dumps(self.data, indent=2, sort_keys=True) + "\n")
+        text = json.dumps(self.data, indent=2, sort_keys=True) + "\n"
+        Path(path).write_text(text, encoding="utf-8", newline="\n")
 
     @property
     def releases(self):

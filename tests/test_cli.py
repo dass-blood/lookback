@@ -1,11 +1,13 @@
 import json
 import os
+import shutil
 import subprocess
 import unittest
+from pathlib import Path
 
 from lookback import db, project
 
-from .helpers import REPO, TempCase, lookback, lookback_json
+from .helpers import REPO, WINDOWS, TempCase, lookback, lookback_json, script
 
 LOCK = """Lock {
   deps: [
@@ -18,6 +20,13 @@ LOCK = """Lock {
   ]
 }
 """
+
+
+def find_bash():
+    """On Windows a plain `bash` can be the one of WSL. Runners use the one of Git."""
+    if WINDOWS:
+        return Path(shutil.which("git")).parents[1] / "bin/bash.exe"
+    return "bash"
 
 
 def ids(rows):
@@ -162,21 +171,20 @@ class List(unittest.TestCase):
 
 class Entrypoints(TempCase):
     def test_script(self):
-        done = subprocess.run([REPO / "bin/lookback", "list"], capture_output=True, text=True, cwd=self.dir)
+        done = subprocess.run([*script("bin/lookback"), "list"], capture_output=True, text=True, cwd=self.dir)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("LB-00917", done.stdout)
 
     def run_action(self, **inputs):
         """Runs the shell block of action.yml the way a runner would."""
-        text = (REPO / "action.yml").read_text()
-        script = text.split("run: |\n", 1)[1]
-        env = {"PATH": os.environ["PATH"], "GITHUB_ACTION_PATH": str(REPO),
-               "LOOKBACK_PATH": str(self.dir), "LOOKBACK_VERSION": "", "LOOKBACK_FAIL_ON": "",
-               "LOOKBACK_HITS_ONLY": "false", "LOOKBACK_IGNORE": "", **inputs}
-        for name in env:
-            if name.startswith("LOOKBACK_"):
-                self.assertIn(name + ":", text)
-        return subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True)
+        text = (REPO / "action.yml").read_text(encoding="utf-8")
+        shell = text.split("run: |\n", 1)[1]
+        given = {"LOOKBACK_PATH": str(self.dir), "LOOKBACK_VERSION": "", "LOOKBACK_FAIL_ON": "",
+                 "LOOKBACK_HITS_ONLY": "false", "LOOKBACK_IGNORE": "", **inputs}
+        for name in given:
+            self.assertIn(name + ":", text)
+        env = {**os.environ, "GITHUB_ACTION_PATH": str(REPO), **given}
+        return subprocess.run([find_bash(), "-e", "-c", shell], env=env, capture_output=True, text=True)
 
     def test_action(self):
         self.write("package.blood", 'Package { name: "app", toolchain: "0.0.25" }\n')

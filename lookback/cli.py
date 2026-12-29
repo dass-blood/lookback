@@ -297,7 +297,15 @@ def _parser():
     return p
 
 
+def tolerate_odd_characters():
+    """Escapes what the terminal cannot show, for example on a Windows code page."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
+
+
 def main(argv=None):
+    tolerate_odd_characters()
     args = _parser().parse_args(argv)
     try:
         matrix = db.Matrix.load(getattr(args, "matrix", db.MATRIX))

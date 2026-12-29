@@ -5,6 +5,7 @@ import http.client
 import json
 import os
 import re
+import shutil
 import subprocess
 import urllib.error
 import urllib.parse
@@ -28,8 +29,11 @@ def find_token():
     for name in ("GITHUB_TOKEN", "GH_TOKEN"):
         if os.environ.get(name):
             return os.environ[name]
+    gh = shutil.which("gh")
+    if not gh:
+        return None
     try:
-        done = subprocess.run(["gh", "auth", "token", "--hostname", "github.com"],
+        done = subprocess.run([gh, "auth", "token", "--hostname", "github.com"],
                               capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return None

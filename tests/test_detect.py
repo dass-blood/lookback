@@ -20,7 +20,7 @@ class OnRepros(unittest.TestCase):
     def test_each_detector_finds_its_repro_and_no_other(self):
         self.assertEqual(set(self.LINES), set(detect.DETECTORS))
         for a in db.load():
-            text = a.repro.read_text()
+            text = a.repro.read_text(encoding="utf-8")
             for detector in detect.DETECTORS:
                 want = self.LINES[a.id] if a.id == detector else []
                 self.assertEqual(hits(detector, text), want, f"{detector} on {a.id}")
