@@ -1,0 +1,37 @@
+---
+import Footer from '@astrojs/starlight/components/Footer.astro';
+const base = import.meta.env.BASE_URL;
+---
+
+{Astro.locals.starlightRoute.hasSidebar && <Footer />}
+<footer class="tools">
+  <a href={base + 'development/contributing/'}>Contribute to lookback</a>
+  <span>More Blood tools</span>
+  {['stopframe', 'apheresis', 'stagehand'].map((name) => (
+    <a href={`https://dass-blood.github.io/${name}/`}>{name} ↗︎</a>
+  ))}
+</footer>
+<style>
+  .tools {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.45rem 1.1rem;
+    border-top: 1px solid var(--line);
+    margin-top: 3rem;
+    padding: 1.5rem 0;
+    font-size: 0.86rem;
+  }
+  span {
+    color: var(--muted);
+  }
+  a:first-child {
+    margin-right: auto;
+  }
+  @media (max-width: 43rem) {
+    span,
+    a:first-child {
+      width: 100%;
+    }
+  }
+</style>

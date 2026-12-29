@@ -1,0 +1,38 @@
+---
+title: GitHub Action reference
+description: "Inputs, shell behavior and failure conditions for the Lookback composite action."
+---
+[action.yml](https://github.com/dass-blood/lookback/blob/main/action.yml) runs `python3` with the action's own `bin/lookback check` and database. Check out the target repository first. The runner needs Bash and Python 3.11+. The action does not require a Blood binary.
+
+## Inputs
+
+All inputs are optional strings.
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `path` | `.` | Existing project path passed to `check`. Relative paths start in the runner's working directory. |
+| `version` | empty | Blood version override in `X.Y.Z` form. Otherwise discover the project pin. |
+| `fail-on` | empty | Report only unless set to `low`, `medium`, `high` or `critical`. Includes higher severities. |
+| `hits-only` | `false` | The exact string `true` adds `--hits-only`. Only affects the threshold. |
+| `ignore` | empty | Space-separated IDs. Each becomes a separate `--ignore`. |
+
+## Example step
+
+This is the passing exception case for the [repository fixture](https://github.com/dass-blood/lookback/blob/main/.github/workflows/ci.yml). It assumes Lookback itself was checked out. Change the path for another repository and review each exception.
+
+```yaml
+- uses: dass-blood/lookback@main
+  with:
+    path: tests/fixtures/project
+    fail-on: critical
+    hits-only: true
+    ignore: LB-00917
+```
+
+## Outputs and failures
+
+The action declares **no outputs**. It prints the CLI report in the step log and returns the command's status. Exit 0 passes. Exit 1 signals a threshold match. Exit 2 signals an error such as a missing path, invalid ID or unmeasured release with a threshold. GitHub marks both nonzero results as failures by default.
+
+For structured data, invoke <a href={import.meta.env.BASE_URL + 'reference/cli/#check'}>check with JSON</a> directly. The composite action exposes neither `--json` nor `--max-hints`.
+
+<a href={import.meta.env.BASE_URL + 'guides/ci/'}>Build a complete workflow →</a>

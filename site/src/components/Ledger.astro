@@ -1,0 +1,403 @@
+---
+import Prose from './Prose.astro';
+import { advisories, releases, results, repro } from '../lib/archive';
+const base = import.meta.env.BASE_URL;
+const levels = ['critical', 'high', 'medium', 'low'];
+const rows = [...advisories].sort(
+  (a, b) => levels.indexOf(a.severity) - levels.indexOf(b.severity),
+);
+const groups = [
+  ['fixed', 'Fixed', '✓'],
+  ['introduced', 'Introduced', '+'],
+  ['persisted', 'Persisted', '='],
+  ['unknown', 'Not comparable', '?'],
+];
+---
+
+<section id="explorer" aria-labelledby="ledger-title">
+  <noscript>Choose the full advisory matrix below to compare results without JavaScript.</noscript>
+  <div class="top">
+    <div>
+      <h2 id="ledger-title">Release diff explorer</h2>
+      <p>Choose two versions, then open a row for evidence and a workaround.</p>
+    </div>
+    <div class="picker">
+      {['From', 'To'].map((name, i) => (
+        <>
+          {i === 1 && (
+            <button type="button" id="swap" title="Swap releases" aria-label="Swap releases">
+              ⇄
+            </button>
+          )}
+          <label>
+            {name}
+            <select id={name.toLowerCase()}>
+              {releases.map((v) => (
+                <option selected={v === ['0.0.23', '0.0.24'][i]}>{v}</option>
+              ))}
+            </select>
+          </label>
+        </>
+      ))}
+    </div>
+  </div>
+  <div class="book" hidden>
+    <div class="filters" role="group" aria-label="Filter by change">
+      {groups.map(([key, name, mark]) => (
+        <button type="button" data-filter={key} aria-pressed={key === 'fixed'}>
+          <span aria-hidden="true">{mark}</span>
+          {name} <b></b>
+        </button>
+      ))}
+    </div>
+    <span class="sr-only" role="status" id="summary"></span>
+    <div data-pagefind-ignore>
+      {rows.map((a) => (
+        <details data-row={a.id} data-cells={JSON.stringify(results[a.id])}>
+          <summary>
+            <code>{a.id}</code>
+            <strong>
+              <Prose text={a.title} />
+            </strong>
+            <small data-level={a.severity}>{a.severity}</small>
+            <small>{a.class}</small>
+            <span class="chevron" aria-hidden="true">
+              ⌄
+            </span>
+          </summary>
+          <div class="proof">
+            <p>
+              <Prose text={a.summary} />
+            </p>
+            <div class="evidence">
+              {['Before', 'After'].map((which) => (
+                <div>
+                  <b>{which}</b>
+                  <samp></samp>
+                </div>
+              ))}
+            </div>
+            <p>
+              <b>Workaround</b> <Prose text={a.workaround} />
+            </p>
+            <a href={a.url}>Blood #{a.url.split('/').at(-1)} ↗︎</a>
+            <a href={repro(a.id)}>Read the repro ↗︎</a>
+          </div>
+        </details>
+      ))}
+      <p id="empty" hidden>
+        No advisories in this group for this comparison.
+      </p>
+    </div>
+  </div>
+  <div class="foot">
+    <a href={base + 'reference/catalog/'}>Full advisory matrix →</a>
+    <a href={base + 'guides/ci/'}>Set a CI threshold →</a>
+  </div>
+</section>
+<script>
+  const from = document.querySelector<HTMLSelectElement>('#from')!;
+  const to = document.querySelector<HTMLSelectElement>('#to')!;
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-filter]')];
+  const rows = [...document.querySelectorAll<HTMLDetailsElement>('[data-row]')].map((element) => ({
+    element,
+    cells: JSON.parse(element.dataset.cells!),
+  }));
+  let selected = 'fixed';
+
+  function compare(before?: string, after?: string) {
+    if (!before || !after || before === 'untestable' || after === 'untestable') return 'unknown';
+    if (before === 'affected') return after === 'affected' ? 'persisted' : 'fixed';
+    if (after === 'affected') return 'introduced';
+  }
+
+  function render(reset = false) {
+    const counts: Record<string, number> = {};
+    for (const { element, cells } of rows) {
+      const group = compare(cells[from.value]?.status, cells[to.value]?.status);
+      if (group) counts[group] = (counts[group] || 0) + 1;
+      element.dataset.group = group || '';
+      element.querySelectorAll('.evidence div').forEach((box, i) => {
+        const version = i ? to.value : from.value;
+        const cell = cells[version];
+        box.querySelector('b')!.textContent = version + ' · ' + (cell?.status ?? 'unmeasured');
+        box.querySelector('samp')!.textContent = cell?.evidence ?? 'No recorded run';
+      });
+    }
+    if (reset && !counts[selected]) selected = Object.keys(counts)[0] || 'fixed';
+    for (const { element } of rows) {
+      element.hidden = element.dataset.group !== selected;
+      if (element.hidden) element.open = false;
+    }
+    for (const button of buttons) {
+      const key = button.dataset.filter!;
+      button.setAttribute('aria-pressed', String(selected === key));
+      button.querySelector('b')!.textContent = String(counts[key] || 0);
+    }
+    document.querySelector<HTMLElement>('#empty')!.hidden = Boolean(counts[selected]);
+    document.querySelector('#summary')!.textContent =
+      from.value + ' to ' + to.value + '. ' + buttons.map((button) => button.innerText).join(', ');
+  }
+
+  for (const select of [from, to]) select.addEventListener('change', () => render(true));
+  document.querySelector('#swap')!.addEventListener('click', () => {
+    [from.value, to.value] = [to.value, from.value];
+    render(true);
+  });
+  buttons.forEach((button) =>
+    button.addEventListener('click', () => {
+      selected = button.dataset.filter!;
+      render();
+    }),
+  );
+  render(true);
+  document.querySelector<HTMLElement>('.book')!.hidden = false;
+</script>
+<style>
+  section {
+    margin-top: 3rem;
+  }
+  .top,
+  .foot,
+  .picker,
+  .filters,
+  button,
+  label {
+    display: flex;
+    align-items: center;
+  }
+  .top,
+  .foot {
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  h2 {
+    font-size: clamp(2rem, 4vw, 2.7rem);
+    line-height: 1.16;
+  }
+  .top p {
+    color: var(--muted);
+    font-size: 0.98rem;
+  }
+  .picker {
+    gap: 0.6rem;
+  }
+  label {
+    font-size: 0.88rem;
+    font-weight: 600;
+    gap: 0.7rem;
+  }
+  button,
+  select {
+    cursor: pointer;
+    color: var(--ink);
+    background: none;
+    border: none;
+    font: inherit;
+  }
+  select {
+    padding: 0.72rem 0.9rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    font: 600 0.97rem var(--sl-font-mono);
+  }
+  #swap {
+    font-size: 1.3rem;
+    color: var(--primary);
+    padding: 0.3rem 0.55rem;
+  }
+  .book {
+    margin: 1.35rem 0 1rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 0.55rem;
+    overflow: clip;
+  }
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--wash);
+  }
+  .filters button {
+    font-size: 0.95rem;
+    font-weight: 570;
+    justify-content: center;
+    gap: 0.6rem;
+    padding: 1rem 0.25rem;
+    border-right: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .filters button:last-child {
+    border: 0;
+  }
+  .filters button:focus-visible {
+    outline-offset: -4px;
+  }
+  .filters button[aria-pressed='true'] {
+    box-shadow: inset 0 -3px currentColor;
+    background: var(--surface);
+    color: var(--primary);
+  }
+  .filters [data-filter='fixed'] span,
+  .filters [data-filter='fixed'][aria-pressed='true'] {
+    color: var(--green);
+  }
+  .filters [data-filter='introduced'] span,
+  .filters [data-filter='introduced'][aria-pressed='true'] {
+    color: var(--red);
+  }
+  .filters span {
+    font: 600 1.15rem var(--sl-font-mono);
+  }
+  .filters b {
+    padding: 0.05rem 0.5rem;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    border-radius: 0.3rem;
+    font: 600 0.92rem/1.5 var(--sl-font-mono);
+  }
+  details {
+    border-top: 1px solid var(--line);
+  }
+  summary {
+    list-style: none;
+    display: grid;
+    align-items: center;
+    gap: 1.1rem;
+    grid-template-columns: 6rem 1fr 5.7rem 7rem 1rem;
+    padding: 1.05rem 1.35rem;
+    cursor: pointer;
+    font-size: 0.96rem;
+    line-height: 1.5;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:focus-visible {
+    outline-offset: -4px;
+  }
+  code {
+    color: var(--primary);
+    font: 600 0.89rem var(--sl-font-mono);
+  }
+  strong {
+    font-weight: 550;
+    color: var(--ink);
+  }
+  small {
+    width: fit-content;
+    font: 0.79rem var(--sl-font-mono);
+    color: var(--muted);
+  }
+  [data-level] {
+    padding: 0.22rem 0.48rem;
+    border-radius: 0.28rem;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+  [data-level='critical'] {
+    color: var(--red);
+  }
+  [data-level='high'] {
+    color: var(--accent);
+  }
+  .chevron {
+    font: 1.3rem/1 sans-serif;
+  }
+  details[open] .chevron {
+    transform: rotate(180deg);
+  }
+  summary:hover,
+  details[open] summary,
+  .filters button:hover {
+    background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+  }
+  .proof,
+  #empty {
+    padding: 1.2rem 1.35rem;
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+  }
+  .proof p {
+    max-width: 85ch;
+  }
+  .proof a {
+    display: inline-block;
+    margin: 1rem 1.2rem 0 0;
+  }
+  .evidence {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 1rem 0;
+  }
+  .evidence div {
+    background: var(--canvas);
+    border-inline-start: 2px solid var(--primary);
+    padding: 0.75rem;
+  }
+  samp {
+    display: block;
+    font: 0.86rem/1.6 var(--sl-font-mono);
+  }
+  .foot a {
+    font-weight: 550;
+    font-size: 0.91rem;
+    text-decoration: none;
+  }
+  .foot a:hover {
+    text-decoration: underline;
+  }
+  @media (max-width: 50rem) {
+    .filters {
+      grid-template-columns: 1fr 1fr;
+    }
+    .filters button {
+      padding: 0.8rem 0.25rem;
+      font-size: 0.84rem;
+      gap: 0.3rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .filters span {
+      display: none;
+    }
+    summary {
+      grid-template-columns: auto auto 1fr 1rem;
+      gap: 0.65rem;
+      padding: 1rem;
+    }
+    strong {
+      grid-area: 2/1/3/5;
+    }
+    small {
+      font-size: 0.71rem;
+    }
+    code {
+      font-size: 0.79rem;
+    }
+    .evidence {
+      grid-template-columns: 1fr;
+    }
+    .picker {
+      width: 100%;
+      justify-content: space-between;
+      max-width: 23rem;
+      gap: 0;
+    }
+    label {
+      flex-direction: column;
+      align-items: start;
+      gap: 0.25rem;
+      flex: 1;
+    }
+    select {
+      width: 100%;
+    }
+    #swap {
+      align-self: end;
+    }
+    section {
+      margin-top: 2rem;
+    }
+  }
+</style>

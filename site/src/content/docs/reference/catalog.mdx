@@ -1,0 +1,13 @@
+---
+title: Advisory catalog
+description: "Compare every measured Blood advisory by release, class and severity."
+---
+import Catalog from '../../../components/Catalog.astro';
+
+Each row links to its repro and public issue. Read across to see when the bug appeared or stopped reproducing. Open the title for the trigger and workaround.
+
+**X** affected · **ok** fixed · **–** unaffected so far · **?** untestable. Column numbers are the final component of Blood `0.0.x`.
+
+<Catalog />
+
+<a href={import.meta.env.BASE_URL + '#explorer'}>Compare two releases →</a>

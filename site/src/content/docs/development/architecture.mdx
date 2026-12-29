@@ -1,0 +1,23 @@
+---
+title: Architecture
+description: "Trace a Lookback command from argument parsing to source hints or measured evidence."
+---
+Lookback separates read-only queries from running Blood. The [launcher](https://github.com/dass-blood/lookback/blob/main/bin/lookback) checks Python and imports the same [CLI entry point](https://github.com/dass-blood/lookback/blob/main/lookback/cli.py) as the installed command.
+
+## Read the database
+
+[db.py](https://github.com/dass-blood/lookback/blob/main/lookback/db.py) locates the advisory directory beside the Python package in a checkout or inside it in a wheel. It validates each TOML file and reads the JSON matrix. `list` selects classes and `diff` compares two columns. Neither command needs a project.
+
+## Check a project
+
+1. [project.py](https://github.com/dass-blood/lookback/blob/main/lookback/project.py) resolves the root, pin and dependencies. A directory scan skips `.git`, `.blood`, `node_modules` and `target`. It excludes manifests and files larger than 2,000,000 bytes from source analysis.
+2. [source.py](https://github.com/dass-blood/lookback/blob/main/lookback/source.py) tokenizes the selected sources. [detect.py](https://github.com/dass-blood/lookback/blob/main/lookback/detect.py) returns paths, line numbers and notes for matching patterns.
+3. The CLI sorts matches first, then severity and issue number. It applies the threshold separately from the display limit.
+
+## Run evidence checks
+
+[verify.py](https://github.com/dass-blood/lookback/blob/main/lookback/verify.py) identifies each compiler, hashes the binary and schedules repros in a thread pool. Each run gets a temporary package. The runner sets `BLOOD_TOOLCHAIN=local` and `BLOOD_NO_VERDICT_CACHE=1` and removes `BLOOD_STD_STORE` from the child environment. A subprocess has a 180-second timeout.
+
+The CLI compares outcomes to the matrix. Only `verify --update` writes measurements. [triage.py](https://github.com/dass-blood/lookback/blob/main/lookback/triage.py) handles issue review and release discovery separately.
+
+<a href={import.meta.env.BASE_URL + 'development/tests/'}>Run the test suite →</a>

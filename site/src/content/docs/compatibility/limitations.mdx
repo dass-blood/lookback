@@ -1,0 +1,23 @@
+---
+title: Known limitations
+description: "What the release matrix, source hints and issue states can tell you."
+---
+Use a measurement to identify a specific failure worth testing. A clean check cannot certify a release or your program.
+
+## Platform and build mode
+
+The 2026-12-29 [measurement notes](https://github.com/dass-blood/lookback#what-was-measured) cover official Linux x86_64 binaries. Results on macOS, Windows, arm64 and wasm32 remain unknown. Most repros use plain `blood test` at `-O0`. LB-05243 uses `blood build`. The matrix has no separate release-mode results. Test optimized builds on your own target.
+
+## Missing evidence
+
+Lookback tracks selected public issues that fit small repros. Some reports depend on the host. For example, issue 5454 did not reproduce on the test kernel through 0.0.25. See [triaged.json](https://github.com/dass-blood/lookback/blob/main/advisories/triaged.json) for exclusions.
+
+An untestable result gives no verdict. A fixed result means the measured failure stopped. A compiler can achieve that by rejecting code that previously produced an incorrect value. Check for new diagnostics when upgrading.
+
+## Source hints and severity
+
+Only some advisories have detectors. The scanner matches tokens without type information. It can miss relevant code and flag harmless calls. A policy using `--hits-only` accepts that tradeoff. Severity reflects Lookback's judgment of impact and how ordinary the trigger is.
+
+The upstream issue state is a snapshot from 2026-12-29. A closed issue can still affect every measured binary. Check the release column before removing a workaround.
+
+<a href={import.meta.env.BASE_URL + 'guides/upgrade/'}>Plan a tested upgrade →</a>

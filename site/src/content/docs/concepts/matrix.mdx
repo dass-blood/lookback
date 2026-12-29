@@ -1,0 +1,29 @@
+---
+title: How the matrix works
+description: "Follow a repro through a compiler run, the recorded matrix and the release comparison."
+---
+Each cell answers a narrow question. What happened when this program ran against this Blood binary?
+
+## Follow one result
+
+1. Read [LB-05243](https://github.com/dass-blood/lookback/tree/main/advisories/LB-05243). Its program writes a record to a file, prints progress, then checks the file contents.
+2. `lookback verify` copies the repro into a temporary directory. Most repros run with `blood test --json`. This one sets `closed_stdout = true`, so the runner builds `repro.main` and runs the binary twice.
+3. The normal run must exit 0. For the second run the shell closes standard output. Exit 3 means the progress text went into the data file. Exit 0 means the file stayed intact.
+4. With `--update` the runner writes the measured outcome and evidence to [matrix.json](https://github.com/dass-blood/lookback/blob/main/advisories/matrix.json). Without that flag the matrix stays unchanged. The temporary directory goes away after the run.
+
+| Blood | Recorded status | Evidence |
+| --- | --- | --- |
+| 0.0.23 | `affected` | output ends up in the data file |
+| 0.0.24 | `fixed` | data file intact |
+
+## Interpret a diff
+
+`diff` reads two columns without downloading or executing a compiler. An affected cell followed by a good result counts as a fix. Reverse the comparison and it counts as an introduction. Two affected cells mean the bug persists. Two good cells drop out of the report. Either cell missing or untestable puts the row under **Not comparable**.
+
+A closure date cannot substitute for either measurement. For example, [issue 5652](https://github.com/anomalyco/blood/issues/5652) remained open in the snapshot even though Blood 0.0.26 stopped producing the wrong result. The compiler now rejects that closure until you add a return type.
+
+## Relate the matrix to your code
+
+`check` reads the project's pin and dependency versions, then filters the matrix. For selected bugs it scans source tokens and attaches file and line hints. The scan does not run your project or write its files. Review each match against the repro, especially where the type of an argument matters.
+
+<a href={import.meta.env.BASE_URL + 'concepts/schema/'}>Read the advisory schema →</a>

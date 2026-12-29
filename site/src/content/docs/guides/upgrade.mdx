@@ -1,0 +1,48 @@
+---
+title: Upgrade Blood safely
+description: "Use a release comparison to decide which workarounds to keep and which tests to run."
+---
+Compare the compiler versions first. Then check the target against your project and its locked packages. Use an <a href={import.meta.env.BASE_URL + 'installation/'}>installed CLI</a> from the project root.
+
+## Compare the endpoints
+
+```sh
+lookback diff 0.0.23 0.0.24
+```
+
+The 2026-12-29 matrix gives four groups. Read <a href={import.meta.env.BASE_URL + '#explorer'}>the actual rows</a> before deciding whether to upgrade.
+
+| Group | Count | Review |
+| --- | ---: | --- |
+| Fixed | 4 | LB-05243 no longer corrupts the file. Keep its regression test before removing a workaround. |
+| Introduced | 4 | LB-08021 can reject a temporary in a loop. Bind the temporary with `let` first. |
+| Still affected | 17 | Keep the LB-00917 workaround for argument evaluation. |
+| Not comparable | 1 | LB-11251 needs a recursive generic type that 0.0.23 cannot compile. |
+
+If LB-08021 blocks the move, compare the next release.
+
+```sh
+lookback diff 0.0.24 0.0.25
+```
+
+The only fix in that step is LB-08021. No new advisory appears in the introduced group. An endpoint comparison can hide a regression that came and went in between.
+
+## Check the candidate
+
+```sh
+lookback check . --version 0.0.24 --json
+```
+
+Review `measured_on` on package rows. For example, a project still locked to `diff` from 0.0.23 can retain LB-05233 after the compiler changes. The override leaves your manifest and lock file untouched.
+
+## Validate the actual upgrade
+
+Change the project pin on a branch and refresh dependencies through your normal Blood workflow. Run your own tests on the target platform with the build settings you ship. Repeat the check without the override.
+
+```sh
+lookback check . --fail-on high --hits-only
+```
+
+Investigate exit 1 as a possible source match. Resolve exit 2 before accepting the report. Keep tests for paths where no detector exists.
+
+<a href={import.meta.env.BASE_URL + 'guides/ci/'}>Add the check to CI →</a>

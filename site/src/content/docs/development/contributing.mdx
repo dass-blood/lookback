@@ -1,0 +1,24 @@
+---
+title: Contributing
+description: "Report a missing advisory or submit a focused Lookback change."
+---
+Start with one public Blood issue, a correction to an existing advisory, or a single CLI change. Read [CONTRIBUTING.md](https://github.com/dass-blood/lookback/blob/main/CONTRIBUTING.md) for the repository workflow.
+
+## Report a problem
+
+- [Suggest an advisory](https://github.com/dass-blood/lookback/issues/new?template=new_advisory.yml) with the public upstream issue, smallest repro, expected result and releases tried.
+- [Report a Lookback bug](https://github.com/dass-blood/lookback/issues/new?template=bug_report.yml) with the command, version and observed behavior.
+- <a href={import.meta.env.BASE_URL + 'development/security/'}>Report sensitive findings privately</a> before sharing details.
+
+## Prepare a pull request
+
+Use a fresh branch in your checkout. Keep Python changes compatible with 3.11 and the standard library. Follow the <a href={import.meta.env.BASE_URL + 'guides/add-advisory/'}>advisory guide</a> for new entries.
+
+1. Run `python3 -m unittest` and `uvx ruff check .` from the checkout root.
+2. For a new advisory, include measurements for every release and at least one affected outcome. Controls must pass wherever the verdict is measurable. Explain any missing Linux measurements in the pull request.
+3. Include a negative test for a new detector. For changed flags or output, update the README and the relevant reference page.
+4. Send one advisory or one change per pull request. Describe the test environment and any skipped checks.
+
+If a report fails to reproduce, record the reason in triage instead of adding an affected cell. The [triage notes](https://github.com/dass-blood/lookback#triage) explain the helpers.
+
+<a href={import.meta.env.BASE_URL + 'development/security/'}>Review security and licensing →</a>

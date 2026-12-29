@@ -1,0 +1,24 @@
+---
+title: Overview
+description: "Why Lookback measures Blood bugs with small programs and how to use the results."
+---
+Lookback tells you which known bugs affect a Blood release. It works offline with a bundled copy of the results. You only need Blood if you want to run the repros yourself.
+
+## Why measure releases?
+
+A compiler can accept a program and silently change its result. An issue report tells you when someone noticed it. A merged fix tells you when the source changed. Neither tells you what your installed compiler does.
+
+Take [Blood issue 5243](https://github.com/anomalyco/blood/issues/5243). Start a program with standard output closed and its progress messages can end up in a data file. The same small program corrupts the file on 0.0.23 and leaves it intact on 0.0.24. If you have to stay on 0.0.23, redirect output to `/dev/null` instead of closing the descriptor.
+
+## Pick a question
+
+| Question | Where to start |
+| --- | --- |
+| What changes if we upgrade? | <a href={import.meta.env.BASE_URL + '#explorer'}>Compare two releases</a> |
+| Could our code trigger a bug? | <a href={import.meta.env.BASE_URL + 'quickstart/'}>Check a project</a> |
+| Where did this result come from? | <a href={import.meta.env.BASE_URL + 'concepts/matrix/'}>Trace a measurement</a> |
+| How do we enforce a threshold? | <a href={import.meta.env.BASE_URL + 'guides/ci/'}>Check pull requests</a> |
+
+Each advisory links to a public Blood issue and includes a workaround where one is known. A source hint only matches a token pattern. Inspect the code before deciding whether the bug applies.
+
+<a href={import.meta.env.BASE_URL + 'installation/'}>Choose an installation method →</a>

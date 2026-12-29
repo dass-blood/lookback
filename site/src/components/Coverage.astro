@@ -1,0 +1,34 @@
+---
+import { releases, metadata, advisories } from '../lib/archive';
+const statuses = ['affected', 'fixed', 'unaffected', 'untestable'];
+---
+
+<table tabindex="0">
+  <thead>
+    <tr>
+      <th>Blood</th>
+      <th>Measured</th>
+      <th>Platform</th>
+      {statuses.map((s) => (
+        <th>{s}</th>
+      ))}
+    </tr>
+  </thead>
+  <tbody>
+    {releases.map((v) => (
+      <tr>
+        <th scope="row">{v}</th>
+        <td>{metadata[v].measured}</td>
+        <td>{metadata[v].platform}</td>
+        {statuses.map((s) => (
+          <td>{advisories.filter((a) => a.status[v] === s).length}</td>
+        ))}
+      </tr>
+    ))}
+  </tbody>
+</table>
+<style>
+  td {
+    white-space: nowrap;
+  }
+</style>

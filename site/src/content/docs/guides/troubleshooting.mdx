@@ -1,0 +1,54 @@
+---
+title: Troubleshooting
+description: "Resolve missing pins, unknown releases, failed checks and repro mismatches."
+---
+Start with the exact message in the terminal or action log. Exit 1 means a threshold or comparison failed. Exit 2 means the command could not complete normally.
+
+## no workspace.blood or package.blood found
+
+Lookback searched above the supplied path and found no manifest. Run from the project root, pass the path to a project, or request a release directly.
+
+```sh
+lookback check --version 0.0.25
+```
+
+If the message says `does not pin a toolchain`, check the manifest's `toolchain:` value. The lock fallback needs exactly one distinct official release tag.
+
+## no measurements for Blood 0.0.99
+
+The version is outside the bundled matrix. `diff` and checks with a threshold exit 2. A report without a threshold returns 0 with a notice. Inspect available versions and retry with a measured comparison.
+
+```sh
+lookback list
+lookback diff 0.0.23 0.0.24
+```
+
+For a newer pin, update your Lookback checkout or installation and confirm the release appears. Do not substitute an older release as proof about your pin.
+
+## failing (--fail-on critical)
+
+The threshold matched. Read the ID and inspect its repro. By default even advisories without a source hint count. To reproduce a policy that gates only on hints, rerun from the project root.
+
+```sh
+lookback check . --fail-on critical --hits-only
+```
+
+For `--ignore: no such advisory` copy the exact zero-padded ID from `lookback list`. Only exclude an advisory after review.
+
+## cannot run blood: no such program
+
+Only verification needs a compiler. Put the executable on `PATH` or point to its actual location. This example assumes you unpacked Blood there.
+
+```sh
+lookback verify --blood ~/blood-0.0.25/blood --only LB-00917
+```
+
+## untestable
+
+Read the evidence. A failed control, unknown diagnostic, timeout or failed `blood pkg lock` prevents a reliable verdict. Restore network access for package repros or use `lookback verify --offline` to skip them. A skipped case provides no new evidence.
+
+## not the binary the matrix was recorded with
+
+The version matches but the binary digest differs. Compare the platform and `binary_sha256` with [matrix.json](https://github.com/dass-blood/lookback/blob/main/advisories/matrix.json). Retry `lookback verify` with the recorded binary before investigating a mismatch. Preserve the original evidence until you understand the difference.
+
+<a href={import.meta.env.BASE_URL + 'reference/cli/'}>Review the CLI contract →</a>

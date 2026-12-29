@@ -1,0 +1,56 @@
+---
+title: Check pull requests
+description: "Add a report or a severity threshold to a Blood project with GitHub Actions."
+---
+Start with a report to see which advisories apply. You need a checked-out project with a Blood pin or a single official release tag in `package.lock`. The composite action uses Bash and Python 3.11+. It does not install Blood.
+
+## Report on each pull request
+
+Save this workflow in your project's `.github/workflows/` directory. The Ubuntu runner provides both prerequisites.
+
+```yaml
+name: Blood advisory report
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dass-blood/lookback@main
+```
+
+Read the release and its source on the first line of the step log. A report can succeed even when a release has no measurements. If the project lives below the checkout root, set `path` to that directory.
+
+## Fail on matching source patterns
+
+Use this workflow instead to block high and critical matches. A release outside the matrix now fails the step too.
+
+```yaml
+name: Blood advisory check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dass-blood/lookback@main
+        with:
+          fail-on: high
+          hits-only: true
+```
+
+Without `hits-only` every applicable advisory at or above the threshold counts. Every release in the 2026-12-29 snapshot has a critical advisory. With `hits-only` an advisory that lacks a detector cannot fail the step.
+
+## Review a failure
+
+1. Read the `failing` line. Match each ID to the hints and workaround.
+2. Run `lookback check . --fail-on high --hits-only` locally from the same directory. Check whether each match has the types and behavior in the repro.
+3. Change the code and rerun. If you accept a risk, document why and use `ignore` with the reviewed IDs. That removes the whole advisory from the report.
+
+The examples follow `main` to pick up new measurements. Pin the action to a reviewed commit if you need reproducible results. Update the pin when you want new advisories.
+
+<a href={import.meta.env.BASE_URL + 'reference/action/'}>Look up action inputs and exit behavior →</a>

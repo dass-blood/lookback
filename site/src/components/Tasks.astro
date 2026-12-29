@@ -1,0 +1,85 @@
+---
+import { releases, measured, advisories } from '../lib/archive';
+const base = import.meta.env.BASE_URL;
+const tasks = [
+  [
+    'guides/upgrade/',
+    'Plan an upgrade',
+    'Compare your pin with a candidate release and test the code each new bug could affect.',
+  ],
+  [
+    'guides/ci/',
+    'Check pull requests',
+    'Start with a report, then fail a check when a matching pattern reaches your severity threshold.',
+  ],
+  [
+    'guides/add-advisory/',
+    'Document a bug',
+    'Turn a public issue into a small program and record how each compiler handles it.',
+  ],
+];
+---
+
+<section>
+  <h2>Work with the archive</h2>
+  <div>
+    {tasks.map(([slug, title, copy], i) => (
+      <a href={base + slug}>
+        <small>
+          0{i + 1} <span>↗︎</span>
+        </small>
+        <h3>{title}</h3>
+        {copy}
+      </a>
+    ))}
+  </div>
+  <p>
+    <strong>Measured {measured}</strong> · {advisories.length} advisories on {releases.length} Blood
+    releases, {releases[0]}–{releases.at(-1)}. The matrix covers Linux x86_64, mostly at{' '}
+    <code>-O0</code>. Source hints can miss bugs or flag harmless code.
+    <a href={base + 'compatibility/limitations/'}>See coverage limits →</a>
+  </p>
+</section>
+<style>
+  section {
+    margin-top: 4rem;
+  }
+  h2 {
+    font-size: 2.35rem;
+    line-height: 1.1;
+    margin-bottom: 1rem;
+  }
+  div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 1rem;
+  }
+  div a {
+    background: var(--surface);
+    padding: 1.4rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    text-decoration: none;
+    color: var(--body);
+    font-size: 0.94rem;
+    line-height: 1.6;
+  }
+  div a:hover {
+    border-color: var(--primary);
+  }
+  h3 {
+    font-size: 1.55rem;
+    margin: 1rem 0 0.3rem;
+  }
+  small {
+    display: flex;
+    justify-content: space-between;
+    color: var(--primary);
+    font: 600 0.9rem var(--sl-font-mono);
+  }
+  p {
+    margin-top: 1.7rem;
+    color: var(--muted);
+    font-size: 0.93rem;
+  }
+</style>

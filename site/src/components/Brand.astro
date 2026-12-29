@@ -1,0 +1,56 @@
+---
+const base = import.meta.env.BASE_URL;
+---
+
+<a class="brand" href={base}>
+  <img width="36" height="36" src={base + 'icon.png'} alt="" />
+  lookback
+</a>
+<nav aria-label="Shortcuts">
+  <a href={base + 'overview/'}>Docs</a>
+  <a href={base + 'reference/catalog/'}>Advisories</a>
+</nav>
+<style>
+  .brand,
+  nav {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+  .brand {
+    font: 670 1.8rem/1 var(--serif);
+    letter-spacing: -0.05em;
+  }
+  .brand img {
+    border-radius: 8px;
+    margin-bottom: 4px;
+  }
+  nav {
+    margin-left: clamp(1.7rem, 3vw, 3rem);
+    gap: 1.75rem;
+    font-size: 0.93rem;
+    font-weight: 550;
+  }
+  a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--primary);
+  }
+  @media (max-width: 55rem) {
+    nav {
+      display: none;
+    }
+  }
+</style>
+<script>
+  const search = document.querySelector('button[data-open-modal]');
+  const shortcut = search?.querySelector('kbd');
+  if (search && shortcut) {
+    // Separate the visible shortcut keys for speech and voice commands.
+    shortcut.before(' ');
+    shortcut.querySelector('kbd')?.after(' ');
+    search.setAttribute('aria-label', 'Search ' + shortcut.textContent);
+  }
+</script>

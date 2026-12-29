@@ -1,0 +1,124 @@
+---
+import Prose from './Prose.astro';
+import { advisories, releases, measured, source, repro } from '../lib/archive';
+const marks: Record<string, string> = {
+  affected: 'X',
+  fixed: 'ok',
+  unaffected: '–',
+  untestable: '?',
+};
+---
+
+<table tabindex="0">
+  <caption>
+    {advisories.length}advisories ·{releases.length}releases ·{measured}
+  </caption>
+  <thead>
+    <tr>
+      <th scope="col">Advisory</th>
+      {releases.map((v) => (
+        <th scope="col" title={v}>
+          {v.replace(/^0\.0\./, '')}
+        </th>
+      ))}
+    </tr>
+  </thead>
+  <tbody>
+    {advisories.map((a) => (
+      <tr id={a.id}>
+        <th scope="row">
+          <a href={source + a.id}>{a.id}</a> <a href={a.url}>#{a.url.split('/').at(-1)}</a>
+          <small>
+            {a.severity} · {a.class}
+          </small>
+          <details>
+            <summary>
+              <Prose text={a.title} />
+            </summary>
+            <p>
+              <Prose text={a.summary} />
+            </p>
+            <p>
+              <strong>Workaround</strong> <Prose text={a.workaround} />
+            </p>
+            <a href={repro(a.id)}>Read repro.blood ↗︎</a>
+          </details>
+        </th>
+        {releases.map((v) => (
+          <td>
+            <span data-state={a.status[v]} title={v + ' · ' + a.status[v]} aria-label={a.status[v]}>
+              {marks[a.status[v]]}
+            </span>
+          </td>
+        ))}
+      </tr>
+    ))}
+  </tbody>
+</table>
+<style>
+  table {
+    display: block;
+    overflow: auto;
+    max-height: 72vh;
+    isolation: isolate;
+  }
+  caption {
+    text-align: left;
+    color: var(--muted);
+    padding-bottom: 1rem;
+  }
+  thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--canvas);
+  }
+  table :is(td, th) {
+    border-bottom: 1px solid var(--line);
+    padding: 0.7rem 0.18rem;
+    font-size: 0.81rem;
+    vertical-align: top;
+  }
+  th[scope='row'] {
+    width: 100%;
+    min-width: 14rem;
+    font-weight: 400;
+  }
+  th a {
+    margin-right: 0.5rem;
+  }
+  small {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  table details {
+    border: 0;
+    margin: 0.35rem 0 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  table summary {
+    font-size: 0.91rem;
+    line-height: 1.45;
+    cursor: pointer;
+    font-weight: 550;
+    margin: 0;
+  }
+  td span {
+    display: block;
+    width: 2rem;
+    text-align: center;
+    background: var(--wash);
+    font: 600 0.83rem/2rem var(--sl-font-mono);
+    border-radius: 0.23rem;
+  }
+  [data-state='affected'] {
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 8%, var(--surface));
+  }
+  [data-state='fixed'] {
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 8%, var(--surface));
+  }
+</style>

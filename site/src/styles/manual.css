@@ -1,0 +1,179 @@
+@import '@fontsource-variable/newsreader';
+@import '@fontsource-variable/newsreader/wght-italic.css';
+@import '@fontsource-variable/public-sans';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/600.css';
+
+:root {
+  --canvas: #1e1a15;
+  --surface: #29241d;
+  --primary: #f1bb65;
+  --accent: #f9d6a4;
+  --ink: #fff8e9;
+  --body: #efe5d6;
+  --muted: #c9bba8;
+  --line: #544939;
+  --wash: #372e22;
+  --green: #9fdbba;
+  --red: #ffac99;
+  --serif: 'Newsreader Variable', Georgia, serif;
+  --sl-font: 'Public Sans Variable', sans-serif;
+  --sl-font-mono: 'IBM Plex Mono', monospace;
+  --sl-nav-height: 4.5rem;
+  --sl-sidebar-width: 17rem;
+  --sl-content-width: 47rem;
+}
+:root[data-theme='light'] {
+  --canvas: #fbf8f1;
+  --surface: #fffefa;
+  --primary: #8c5107;
+  --accent: #754326;
+  --ink: #251f18;
+  --body: #41392f;
+  --muted: #625749;
+  --line: #d9cebd;
+  --wash: #f3ecdf;
+  --green: #22593f;
+  --red: #8a3125;
+}
+:root[data-theme] {
+  --sl-color-white: var(--ink);
+  --sl-color-gray-1: var(--ink);
+  --sl-color-gray-2: var(--body);
+  --sl-color-gray-3: var(--muted);
+  --sl-color-gray-4: var(--muted);
+  --sl-color-gray-5: var(--line);
+  --sl-color-gray-6: var(--wash);
+  --sl-color-gray-7: var(--surface);
+  --sl-color-black: var(--canvas);
+  --sl-color-accent: var(--primary);
+  --sl-color-accent-high: var(--accent);
+  --sl-color-accent-low: var(--wash);
+  --sl-color-text-accent: var(--primary);
+  --sl-color-text-invert: var(--surface);
+  --sl-color-bg-accent: var(--primary);
+  --sl-color-bg-nav: var(--canvas);
+  --sl-color-bg-sidebar: var(--canvas);
+  --sl-color-bg-inline-code: var(--wash);
+  --sl-color-hairline: var(--line);
+  --sl-color-hairline-light: var(--line);
+  --sl-color-hairline-shade: var(--line);
+}
+a:where(:any-link) {
+  color: var(--primary);
+  text-underline-offset: 0.18em;
+}
+.header > .header {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+}
+.header > .header .title-wrapper {
+  align-items: center;
+  margin-right: auto;
+}
+[data-has-hero] .header > .header {
+  max-width: 72rem;
+  margin-inline: auto;
+}
+[data-has-hero] .sl-container {
+  margin-inline: auto;
+}
+site-search button[data-open-modal] {
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  letter-spacing: -0.035em;
+  font-weight: 600;
+}
+[data-has-sidebar] h1 {
+  font-size: clamp(2.35rem, 4vw, 3.3rem);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.sl-markdown-content :is(h2, h3) {
+  font-weight: 600;
+}
+.sl-markdown-content h2 {
+  font-size: 2rem;
+}
+.sl-markdown-content a {
+  text-underline-offset: 0.18em;
+}
+.sl-markdown-content table {
+  font-size: 0.92rem;
+}
+.sl-markdown-content th {
+  color: var(--ink);
+  border-color: var(--primary);
+}
+.sl-markdown-content td {
+  vertical-align: top;
+}
+.sl-markdown-content code {
+  overflow-wrap: anywhere;
+}
+.sl-markdown-content pre code {
+  overflow-wrap: normal;
+}
+.sidebar-content summary .group-label {
+  font-size: 0.97rem;
+}
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+[data-has-hero] .sl-markdown-content {
+  margin: 0;
+}
+@media (max-width: 49.99rem) {
+  :root {
+    --sl-nav-height: 3.85rem;
+  }
+  [data-has-hero] .header .right-group {
+    display: flex;
+    gap: 0.4rem;
+  }
+  .header > .header {
+    gap: 0.6rem;
+  }
+}
+html[data-has-hero]:not([data-has-sidebar]) {
+  --sl-content-width: 72rem;
+}
+[data-has-hero] .sl-container > .install {
+  margin-top: 0;
+}
+@media (min-width: 62rem) {
+  site-search button[data-open-modal] {
+    width: clamp(15rem, 21vw, 20rem);
+  }
+}
+@media (max-width: 49.99rem) {
+  [data-has-hero] .header .social-icons {
+    display: flex;
+    margin-inline: 0.4rem;
+  }
+  [data-has-hero] .header .social-icons::after {
+    display: none;
+  }
+  [data-has-hero] starlight-theme-select select {
+    width: 2.6rem;
+    color: transparent;
+    padding-inline: 0;
+  }
+  [data-has-hero] starlight-theme-select option {
+    color: var(--ink);
+    background: var(--canvas);
+  }
+  [data-has-hero] starlight-theme-select .caret {
+    display: none;
+  }
+  [data-has-hero] starlight-theme-select .label-icon {
+    font-size: 1.1rem;
+  }
+}

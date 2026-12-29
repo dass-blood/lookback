@@ -1,0 +1,51 @@
+---
+title: Add an advisory
+description: "Reduce a public Blood issue to one file and measure every release."
+---
+Choose a public [Blood issue](https://github.com/anomalyco/blood/issues) you can reproduce on Linux x86_64 in at least one release from 0.0.19 onward. Check the <a href={import.meta.env.BASE_URL + 'reference/catalog/'}>catalog</a> for duplicates. Work at the Lookback checkout root with Python 3.11+, a trusted Blood binary and network access for GitHub.
+
+## 1. Name the directory
+
+Pad the issue number to five digits after `LB-`. Issue 917 already lives in [advisories/LB-00917](https://github.com/dass-blood/lookback/tree/main/advisories/LB-00917). Preview how the draft starts without changing files.
+
+```sh
+scripts/triage.py scaffold 917 --dry-run
+```
+
+For a **new** issue replace 917 with its number and drop `--dry-run`. The draft copies the first Blood snippet. Read the code before running it and replace each `TODO`. Check the class, severity and summary.
+
+## 2. Describe the failure
+
+Fill in `advisory.toml` using the <a href={import.meta.env.BASE_URL + 'concepts/schema/'}>schema</a>. Write the observed result in the title. Give a concrete workaround or say that none is known. Use `critical` or `high` for silent errors or data loss, depending on how commonly the trigger occurs. Use `medium` or `low` for other failures.
+
+## 3. Reduce the repro
+
+Keep `repro.blood` to one file. Start with `namespace repro`. Pair a passing `control: ` case with a `bug: ` test of correct behavior. If a bounds check should trap, use `trap CODE: ` with the actual trap name. Record only diagnostics you understand in the refusal lists. Package repros need `package.blood`, the `package` field and `network = true` under `[repro]`.
+
+## 4. Measure it
+
+With `blood` on your path, try the existing example first. Substitute your own ID when ready.
+
+```sh
+bin/lookback verify --only LB-00917
+```
+
+An affected result needs evidence you can explain. Investigate failed controls before continuing. On Linux x86_64 the following command downloads official archives, about 150 MB each. Replace the sample ID with the new one **before** writing results.
+
+```sh
+scripts/triage.py releases --only LB-00917 --measure --update
+```
+
+Review the change to `advisories/matrix.json`. Let the runner write it. If you cannot measure on Linux x86_64, open the pull request without matrix edits and explain the gap. Database checks will fail until the measurements are added.
+
+## 5. Test the change
+
+```sh
+python3 -m unittest tests.test_database
+python3 -m unittest
+uvx ruff check .
+```
+
+For a reliable source pattern, set `detector = true`, add it to `lookback/detect.py` and record expected lines in `LINES` in `tests/test_detect.py`. Include an example that must stay unmatched.
+
+<a href={import.meta.env.BASE_URL + 'development/contributing/'}>Check the contribution requirements →</a>

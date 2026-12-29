@@ -1,0 +1,17 @@
+---
+title: Security and license
+description: "Where to report vulnerabilities and which Lookback commands execute code."
+---
+Use [private vulnerability reporting](https://github.com/dass-blood/lookback/security/advisories/new) for Lookback issues involving code execution, writes outside expected directories or token exposure. Include the commit or version and reproduction steps. If the form is unavailable, open an issue saying only that you have a security report.
+
+## Execution boundaries
+
+`lookback check` reads the project without running it. `lookback verify` runs code from the advisory directories. `scripts/triage.py scaffold --blood` runs code copied from an issue. Review such code before execution. See the [security policy](https://github.com/dass-blood/lookback/blob/main/SECURITY.md) for the reporting process and update policy. Only the latest release receives fixes.
+
+Send private compiler and package findings to [Blood security](https://github.com/anomalyco/blood/security). Lookback records public bugs.
+
+## License
+
+Lookback uses the [MIT License](https://github.com/dass-blood/lookback/blob/main/LICENSE), copyright 2026 Jacer Omri. Retain the copyright and permission notice in copies or substantial portions.
+
+<a href={import.meta.env.BASE_URL + 'overview/'}>Return to the overview →</a>

@@ -1,0 +1,379 @@
+---
+import { run } from '../lib/archive';
+import Copy from './Copy.astro';
+const base = import.meta.env.BASE_URL;
+const args = ['diff', '0.0.23', '0.0.24'];
+const command = 'lookback ' + args.join(' ');
+const install = 'pip install git+https://github.com/dass-blood/lookback';
+const [header, ...groups] = run(...args).split('\n\n');
+---
+
+<div class="intro">
+  <div>
+    <div class="overline">
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        aria-hidden="true"
+      >
+        <path d="M4 9v11h16V9M2 4h20v5H2zM9 13h6" />
+      </svg>
+      Compiler release archive
+    </div>
+    <h1 id="_top" data-page-title>
+      Track bugs across <em>Blood releases.</em>
+    </h1>
+    <p>
+      Compare test results to see which bugs a Blood upgrade fixes, introduces, or leaves in place.
+    </p>
+    <div class="actions">
+      <a href={base + 'quickstart/'}>
+        Quick start <span aria-hidden="true">→</span>
+      </a>
+      <a href={base + 'reference/cli/'}>CLI reference</a>
+    </div>
+  </div>
+  <div class="folder" data-pagefind-ignore>
+    <div class="tab">
+      <span aria-hidden="true">❯_</span> Terminal
+    </div>
+    <div class="folio" aria-hidden="true"></div>
+    <div class="terminal">
+      <div class="cmd">
+        <code>{command}</code>
+        <Copy text={command} label="Copy diff command" />
+      </div>
+      <div class="output" tabindex="0" role="region" aria-label="Diff output">
+        <pre>{header}</pre>
+        {groups.map((group, i) => {
+          const [line, ...rows] = group.split('\n');
+          return (
+            <div>
+              <pre class="heading" data-n={i}>{line}</pre>
+              <pre class="rows">{rows.join('\n')}</pre>
+            </div>
+          );
+        })}
+      </div>
+      <button id="expand" type="button" aria-expanded="false">
+        Show advisory rows <span aria-hidden="true">↓</span>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="install">
+  <strong>Install</strong>
+  <div class="snippet">
+    <code>{install}</code>
+    <Copy text={install} label="Copy install command" />
+  </div>
+  <a href={base + 'installation/'}>
+    Python 3.11+ & Git <span>Other options →</span>
+  </a>
+</div>
+<script>
+  const expand = document.querySelector('#expand')!;
+  expand.addEventListener('click', () => {
+    const open = expand.getAttribute('aria-expanded') === 'true';
+    expand.setAttribute('aria-expanded', String(!open));
+    expand.textContent = open ? 'Show advisory rows ↓' : 'Hide advisory rows ↑';
+    document.querySelector('.output')!.scrollTop = 0;
+  });
+</script>
+<style>
+  .intro {
+    display: grid;
+    grid-template-columns: 1fr 0.95fr;
+    align-items: center;
+    gap: 4%;
+    padding: 2.5rem 0 2.8rem;
+  }
+  .intro > * {
+    min-width: 0;
+  }
+  .overline,
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font: 600 0.78rem/1.3 var(--sl-font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.105em;
+    color: var(--primary);
+  }
+  h1 {
+    font-size: clamp(3rem, 5.55vw, 4.7rem);
+    line-height: 1;
+    letter-spacing: -0.05em;
+    margin: 1.55rem 0 0.85rem;
+    font-weight: 540;
+  }
+  em {
+    display: block;
+    color: var(--primary);
+    font-weight: 490;
+  }
+  p {
+    max-width: 31rem;
+    font-size: 1.12rem;
+    line-height: 1.58;
+  }
+  .actions {
+    display: flex;
+    gap: 0.8rem;
+    margin-top: 1.65rem;
+    flex-wrap: wrap;
+  }
+  .actions a {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.35;
+    padding: 0.85rem 1.3rem;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    background: var(--surface);
+    text-decoration: none;
+  }
+  .actions a:first-child {
+    background: var(--primary);
+    color: var(--surface);
+    border-color: var(--primary);
+  }
+  .actions span {
+    font-size: 1.35em;
+    line-height: 1;
+  }
+  .actions a:hover {
+    box-shadow: 0 3px 0 var(--line);
+    transform: translateY(-1px);
+  }
+  .folder {
+    position: relative;
+    isolation: isolate;
+    margin: 2.5rem 0.3rem 0.6rem 0.5rem;
+    padding: 1rem;
+    border-radius: 0 0.7rem 0.7rem 0.7rem;
+    background: linear-gradient(120deg, #efc275, #f5d399 45%, #dfad5f);
+    box-shadow:
+      inset 0 -2px 0 #87541a66,
+      0 16px 27px -18px #522d0580;
+  }
+  .folder::before,
+  .folder::after {
+    content: '';
+    position: absolute;
+    inset: -0.6rem 0.9rem 40% 0.8rem;
+    transform: rotate(-2.2deg);
+    background: repeating-linear-gradient(#fffaf0 0 8px, #e6d9c2 8px 9px);
+    border: 1px solid #c8a772;
+    z-index: -2;
+    border-radius: 0.45rem;
+  }
+  .folder::before {
+    transform: rotate(-3.8deg);
+    background: #dca34e;
+    inset: -0.9rem 1.3rem 40% 0.5rem;
+  }
+  .tab {
+    position: absolute;
+    bottom: calc(100% - 1px);
+    left: 0;
+    padding: 0.6rem 2.4rem 0.55rem 1.2rem;
+    background: #efc275;
+    clip-path: polygon(0 0, 85% 0, 100% 100%, 0 100%);
+    border-radius: 0.55rem 0 0;
+    color: #422c12;
+    font-size: 0.74rem;
+    letter-spacing: 0.08em;
+  }
+  .folio {
+    position: absolute;
+    inset: 0;
+    background: inherit;
+    border-radius: inherit;
+    z-index: -1;
+    border-bottom: 2px solid #87541a66;
+  }
+  .terminal {
+    background: #211d18;
+    color: #faf3e6;
+    border-radius: 0.4rem;
+    padding: 1rem 1.35rem;
+    font: 400 0.9rem/1.7 var(--sl-font-mono);
+    box-shadow: 0 2px 4px #6543146e;
+  }
+  .cmd,
+  .install,
+  .snippet {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+  code,
+  pre {
+    font: inherit;
+  }
+  .cmd {
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid #514637;
+    color: #f8ce89;
+    justify-content: space-between;
+  }
+  .cmd code {
+    overflow-wrap: anywhere;
+    user-select: all;
+    font-weight: 600;
+  }
+  .cmd code::before {
+    content: '$ ';
+    color: #bfae93;
+  }
+  .output {
+    padding: 0.85rem 0 0.3rem;
+    max-height: 18rem;
+    overflow: auto;
+    scrollbar-color: #bfae93 #211d18;
+  }
+  .output > pre {
+    margin-bottom: 0.55rem;
+  }
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .heading[data-n='0'] {
+    color: #ade4be;
+  }
+  .heading[data-n='1'] {
+    color: #ffb6a3;
+  }
+  .heading[data-n='3'] {
+    color: #d2c8b7;
+  }
+  .rows {
+    display: none;
+    color: #ece2ce;
+    margin: 0.5rem 0 1rem;
+    font-size: 0.83rem;
+  }
+  .terminal:has([aria-expanded='true']) .rows {
+    display: block;
+  }
+  .terminal :global(:focus-visible) {
+    outline-color: #f8ce89;
+  }
+  #expand {
+    background: none;
+    border: none;
+    color: #f8ce89;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.8rem;
+    padding: 0.45rem 0 0.15rem;
+  }
+  #expand:hover {
+    text-decoration: underline;
+  }
+  .install {
+    padding: 1rem 0;
+    border-block: 1px solid var(--line);
+    gap: 1.35rem;
+  }
+  .snippet {
+    padding: 0.25rem 0.4rem 0.25rem 1rem;
+    flex: 1;
+    justify-content: space-between;
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    background: var(--surface);
+    font: 0.9rem/1.6 var(--sl-font-mono);
+  }
+  .snippet code {
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+  .install a {
+    color: var(--muted);
+    font-size: 0.875rem;
+    text-decoration: none;
+    display: flex;
+    gap: 1.1rem;
+  }
+  .install a span {
+    color: var(--primary);
+    font-weight: 600;
+  }
+  .install a:hover span {
+    text-decoration: underline;
+  }
+  @media (max-width: 62rem) {
+    .install a {
+      flex-direction: column;
+      gap: 0;
+    }
+    .terminal {
+      font-size: 0.8rem;
+      padding: 0.8rem;
+    }
+    .folder {
+      padding: 0.75rem;
+    }
+  }
+  @media (max-width: 49.99rem) {
+    .intro {
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+      padding: 1.5rem 0;
+      max-width: 36rem;
+      margin: auto;
+    }
+    h1 {
+      font-size: clamp(2.4rem, 11.4vw, 4rem);
+      margin: 1rem 0 0.55rem;
+    }
+    p {
+      font-size: 1rem;
+    }
+    .actions {
+      margin-top: 1.1rem;
+    }
+    .actions a {
+      padding: 0.75rem 0.85rem;
+      font-size: 0.89rem;
+      gap: 0.6rem;
+    }
+    .folder {
+      margin-inline: 0;
+      padding: 0.55rem;
+    }
+    .terminal {
+      padding: 0.6rem 0.8rem;
+    }
+    .cmd {
+      gap: 0;
+    }
+    .install {
+      flex-wrap: wrap;
+      gap: 0.7rem;
+      justify-content: space-between;
+    }
+    .install a {
+      flex-direction: row;
+      gap: 0.7rem;
+      font-size: 0.79rem;
+    }
+    .snippet {
+      order: 1;
+      flex-basis: 100%;
+      font-size: 0.8rem;
+    }
+  }
+</style>

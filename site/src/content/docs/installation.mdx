@@ -1,0 +1,63 @@
+---
+title: Installation
+description: "Run Lookback with Python, use a standalone archive, or add it to GitHub Actions."
+---
+Use Python 3.11 or newer and Git for the command line. The Python package has no runtime dependencies. You can run `list`, `check` and `diff` without installing Blood.
+
+## Run once with uvx
+
+With [uv](https://docs.astral.sh/uv/) installed, run this from any folder with network access.
+
+```sh
+uvx --from git+https://github.com/dass-blood/lookback lookback list
+```
+
+The first line lists release columns. Each subsequent advisory row starts with an `LB-` ID.
+
+## Install with pip
+
+Activate a Python virtual environment, then install from Git. The `lookback` name on PyPI belongs to another project.
+
+```sh
+pip install git+https://github.com/dass-blood/lookback
+lookback --version
+```
+
+Expected output for the current package
+
+```text
+lookback 0.1.0
+```
+
+Run `pip uninstall lookback` in the same environment to remove it.
+
+## Run from source
+
+Choose a parent directory for a fresh checkout. This gives you the fixture used in the quick start.
+
+```sh
+git clone https://github.com/dass-blood/lookback
+cd lookback
+bin/lookback list
+```
+
+On Windows run `python bin\lookback list`. Substitute that launcher for `bin/lookback` throughout this guide.
+
+## Use a release archive
+
+Check [Releases](https://github.com/dass-blood/lookback/releases) for a published archive. If none is available, use the checkout above. Choose Linux, macOS or Windows and match `x86_64` or `arm64` to your processor. Check the download against `SHA256SUMS.txt`. Each archive includes Python.
+
+Unpack it, enter the unpacked folder and run `bin/lookback list` or `bin\lookback.cmd list` on Windows. The macOS archives lack notarization. See <a href={import.meta.env.BASE_URL + 'compatibility/platforms/'}>platform notes</a> if macOS blocks launch. Remove the unpacked directory to uninstall.
+
+## Use GitHub Actions
+
+On a runner with Bash and Python 3.11+, check out the Blood project first. Add these steps under a job's `steps` key.
+
+```yaml
+- uses: actions/checkout@v7
+- uses: dass-blood/lookback@main
+```
+
+The action prints a report for the pinned project. See the <a href={import.meta.env.BASE_URL + 'guides/ci/'}>complete workflow</a> to set a threshold.
+
+<a href={import.meta.env.BASE_URL + 'quickstart/'}>Run the five-minute quick start →</a>

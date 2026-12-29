@@ -1,0 +1,40 @@
+---
+title: Run tests locally
+description: "Run the Python tests, exercise real Blood binaries and build the documentation."
+---
+Use a checkout with Python 3.11+ and run these commands from its root. The unit tests use the standard library. Install uv for the Ruff command.
+
+## Test and lint
+
+```sh
+python3 -m unittest
+python3 -m unittest tests.test_database tests.test_detect
+uvx ruff check .
+```
+
+The first command runs the full suite. The second isolates advisory validation, matrix consistency and source patterns. Expect `OK` on success. The live test skips when it cannot find Blood.
+
+## Exercise a toolchain
+
+[The live test](https://github.com/dass-blood/lookback/blob/main/tests/test_verify.py) uses `blood` on `PATH` or the paths in `LOOKBACK_BLOOD`. Choose measured binaries. Separate paths with colons on Unix and semicolons on Windows. This POSIX example assumes you unpacked both releases under your home directory.
+
+```sh
+LOOKBACK_BLOOD="$HOME/blood-0.0.24/blood:$HOME/blood-0.0.25/blood" python3 -m unittest tests.test_verify
+```
+
+Set `LOOKBACK_OFFLINE=1` to omit package downloads. A mismatch needs investigation before changing the recorded evidence.
+
+## Build the manual
+
+Use Python 3.11+ as `python3`, Node 24.24.0 and npm 11.21.3. The build reads the repository database through `bin/lookback list --json` and captures a real diff for the landing page.
+
+```sh
+cd site
+npm ci
+npm run build
+npm run preview
+```
+
+Open the preview address under `/lookback/`. Test search on a nested page, compare two releases, then stop the preview with Ctrl+C. Build output lives in `site/dist/`.
+
+<a href={import.meta.env.BASE_URL + 'development/contributing/'}>Prepare a contribution →</a>

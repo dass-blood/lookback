@@ -1,0 +1,17 @@
+---
+title: Covered Blood releases
+description: "Measurement dates, platforms and advisory counts for each Blood binary."
+---
+import Coverage from '../../../components/Coverage.astro';
+
+Each row counts recorded cells for one release. The same bug can affect multiple releases. The [matrix](https://github.com/dass-blood/lookback/blob/main/advisories/matrix.json) records the exact compiler banner and binary SHA-256 for each row.
+
+<Coverage />
+
+## Gaps in coverage
+
+LB-11251 needs a recursive generic type. Before 0.0.24, [Blood issue 700](https://github.com/anomalyco/blood/issues/700) prevents the repro from building. Those cells have no verdict.
+
+For a release outside the table, `check` can report missing measurements. `diff` requires both versions to be measured. Use <a href={import.meta.env.BASE_URL + 'reference/cli/#verify'}>verify</a> with a trusted binary to collect further evidence.
+
+<a href={import.meta.env.BASE_URL + 'compatibility/limitations/'}>Read the known limitations →</a>

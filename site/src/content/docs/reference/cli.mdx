@@ -1,0 +1,131 @@
+---
+title: CLI reference
+description: "Syntax, flags, defaults, JSON fields and exit codes for check, diff, list and verify."
+---
+Run `lookback COMMAND` after <a href={import.meta.env.BASE_URL + 'installation/'}>installation</a>, or substitute `bin/lookback` in a checkout. Use `-h` or `--help` at the top level or after any command. `lookback -V` and `lookback --version` print the Lookback package version. After `check`, `--version` selects a Blood release.
+
+All four commands print text to stdout by default. Add `--json` to a command for a single [schema 1 object](#json-schema) on stdout. Usage and handled runtime errors go to stderr, including in JSON mode.
+
+## check
+
+```text
+lookback check [path] [--version X.Y.Z] [--fail-on LEVEL] [--hits-only]
+               [--ignore ID] [--max-hints N] [--json]
+```
+
+Report applicable advisories, workarounds, upstream links and any matching source locations. No compiler runs.
+
+| Argument | Behavior and default |
+| --- | --- |
+| `path` | Existing file or folder. Discovery starts here or in the current directory. With no explicit path the scan covers the discovered root. |
+| `--version X.Y.Z` | Override the compiler pin. Accepts a leading `v`. Works without a project. |
+| `--fail-on LEVEL` | Default report only. Exit 1 for an applicable advisory at this level or worse. Levels ascend from `low` through `medium` and `high` to `critical`. |
+| `--hits-only` | Off by default. Limit threshold decisions to advisories with hints. Leaves report rows intact. |
+| `--ignore ID` | Omit one advisory. Repeat the flag for more. Default none. Unknown IDs are errors. |
+| `--max-hints N` | Show up to 5 hints per advisory by default. Changes text display only. |
+
+Discovery looks upward for `workspace.blood` first, then `package.blood`. It reads `toolchain:` at that root. Without a pin, one distinct official Blood tag in `package.lock` can supply the release. A measured package lock version takes precedence for that package. Lookback omits package bugs for unused dependencies in a detected project.
+
+```sh
+lookback check . --fail-on high --hits-only --max-hints 2
+```
+
+An unmeasured release produces a notice and exit 0 in report mode. With a threshold it is an error. Read `measured` before interpreting an empty report.
+
+## diff
+
+```text
+lookback diff FROM TO [--json]
+```
+
+Both releases are required and must be measured. Each accepts a leading `v`. The order defines the direction. Results cover the whole database, regardless of the current project. Changes alone never fail the command.
+
+```sh
+lookback diff 0.0.23 0.0.24 --json
+```
+
+A missing or untestable result on either side takes priority over all other groups. Good results on both sides are omitted. See <a href={import.meta.env.BASE_URL + 'concepts/matrix/#interpret-a-diff'}>comparison rules</a>.
+
+## list
+
+```text
+lookback list [--class CLASS] [--json]
+```
+
+Print one row per advisory and a column per measured release. `--class` takes one of `miscompile`, `data-loss`, `sim` or `regression`. The default includes every class.
+
+```sh
+lookback list --class regression
+```
+
+`X` means affected, `ok` fixed, `-` unaffected so far and `?` untestable. A blank cell has no record.
+
+## verify
+
+```text
+lookback verify [--blood PATH] [--only ID] [--offline] [--jobs N]
+                [--update] [--matrix PATH] [--json]
+```
+
+Requires a runnable Blood toolchain. This command executes the advisory programs. Review unfamiliar repros first. Run from a writable checkout when updating measurements.
+
+| Flag | Behavior and default |
+| --- | --- |
+| `--blood PATH` | Repeat for distinct releases. Defaults to `blood` on `PATH`. Two binaries reporting the same release are an error. |
+| `--only ID` | Repeat to select specific advisories. Default all. |
+| `--offline` | Skip repros marked `network`. By default run them too. |
+| `--jobs N` | Positive worker count. Default half the logical CPU count rounded down, clamped to 1–6. If unknown, use one worker. |
+| `--update` | Write outcomes and release metadata. Default compare only. A successful update returns 0 even with mismatches. |
+| `--matrix PATH` | Internal path override for reading and writing the matrix. Defaults to `advisories/matrix.json` in the checkout or bundled package. A missing file starts empty. |
+
+```sh
+lookback verify --only LB-00917 --offline
+```
+
+A leading `+` marks a new measurement, `!` a mismatch and a space a match. Both recorded `fixed` and `unaffected` expect the raw outcome `ok`. Platform and digest differences produce warnings in the report.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Completed, including report-only findings, new measurements and successful updates |
+| `1` | `check` met the threshold or `verify` found a mismatch without `--update` |
+| `2` | Invalid arguments, missing pin, unknown ID, required measurement absent, database validation error, compiler lookup failure or broken output pipe |
+
+Example failure outside a Blood project, without a version override
+
+```sh
+lookback check
+```
+
+Stderr, exit 2
+
+```text
+lookback: no workspace.blood or package.blood found. Pass --version X.Y.Z.
+```
+
+Retry with `lookback check --version 0.0.25`.
+
+## JSON schema
+
+Every result has integer `schema` equal to `1`. A shared advisory object has string fields `id`, `title`, `class`, `severity`, `url`, `upstream_state`, `summary` and `workaround`. `fix_pr` is an integer or null. `package` is a string or null.
+
+### Check result
+
+- `version` and `version_from` are strings. `measured` is a boolean and `files_scanned` an integer.
+- `advisories` is an array of shared objects with strings `measured_on` and `evidence`, nullable strings `note` and `fixed_in`, boolean `has_detector` and an array `hints`. Each hint has string `path`, integer `line` and string `note`. JSON includes all hints.
+- `untestable` and `failing` are arrays of IDs. The former covers the selected release. The latter reflects threshold and hint policy.
+
+### Diff result
+
+`from` and `to` are version strings. `fixes`, `remains`, `introduces` and `unknown` are arrays of shared objects with `from_status` and `to_status`. Each status is a <a href={import.meta.env.BASE_URL + 'concepts/schema/#matrixjson'}>stored state</a> or null.
+
+### List result
+
+`releases` is an ordered array of version strings. `advisories` is an array of shared objects with a `status` map from version to stored state or null.
+
+### Verify result
+
+`reports` is an array of objects with strings `version` and `blood`, nullable string `warning` and array `results`. Each result contains `id`, `outcome` (`ok`, `affected` or `untestable`), `evidence`, nullable `recorded` and `verdict` (`match`, `new` or `mismatch`). At the top level, `skipped` lists IDs, `mismatches` is an integer and `updated` a boolean.
+
+[Read the implementation](https://github.com/dass-blood/lookback/blob/main/lookback/cli.py) · <a href={import.meta.env.BASE_URL + 'reference/catalog/'}>Browse advisories →</a>

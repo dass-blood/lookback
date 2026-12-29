@@ -1,0 +1,62 @@
+---
+const { text, label } = Astro.props;
+---
+
+<button type="button" class="copy" data-copy={text} aria-label={label} title={label}>
+  <svg
+    width="18"
+    height="18"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.7"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <rect x="8" y="8" width="12" height="13" rx="2" />
+    <path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1" />
+  </svg>
+  <span role="status"></span>
+</button>
+<style>
+  .copy {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.4rem;
+    height: 2.4rem;
+    background: none;
+    color: inherit;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .copy:hover {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+  span:not(:empty) {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    font: 500 0.8rem/1.5 var(--sl-font);
+    white-space: nowrap;
+    color: var(--canvas);
+    background: var(--ink);
+    padding: 0.25rem 0.55rem;
+    border-radius: 0.2rem;
+  }
+</style>
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const status = button.querySelector('span')!;
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy!);
+        status.textContent = 'Copied';
+      } catch {
+        status.textContent = 'Select the command to copy';
+      }
+      setTimeout(() => (status.textContent = ''), 2000);
+    });
+  });
+</script>

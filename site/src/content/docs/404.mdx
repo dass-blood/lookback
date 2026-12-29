@@ -1,0 +1,21 @@
+---
+title: 404 — Page not found
+description: This address has no entry in the Lookback manual.
+template: splash
+pagefind: false
+head:
+  - tag: meta
+    attrs:
+      name: robots
+      content: noindex
+  - tag: link
+    attrs:
+      rel: canonical
+      href: https://dass-blood.github.io/lookback/404.html
+  - tag: meta
+    attrs:
+      property: og:url
+      content: https://dass-blood.github.io/lookback/404.html
+---
+This address has no entry in the Lookback manual. Search for a command or advisory ID, or
+<a href={import.meta.env.BASE_URL}>return to the release archive</a>.

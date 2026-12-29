@@ -1,0 +1,25 @@
+---
+title: Supported platforms
+description: "Distinguish platforms used to test the Python CLI from those used to measure Blood bugs."
+---
+Lookback runs on Python 3.11+ with only the standard library. The platform running the CLI can differ from the platform that produced a measurement.
+
+## Test coverage
+
+As of 2026-12-29, the [CI workflow](https://github.com/dass-blood/lookback/blob/main/.github/workflows/ci.yml) runs the Python suite on 3.11 and 3.14. The [release workflow](https://github.com/dass-blood/lookback/blob/main/.github/workflows/release.yml) builds and tests standalone archives on their target runners.
+
+| System | CLI test and archive targets | Blood matrix |
+| --- | --- | --- |
+| Linux | x86_64 (amd64), arm64 | x86_64 only |
+| macOS | x86_64 (amd64), arm64 | Unmeasured |
+| Windows | x86_64 (amd64), arm64 | Unmeasured |
+
+CI also tests the wheel and composite action on Ubuntu and runs repros on the newest measured release on Linux x86_64. Other operating systems and architectures have no recorded CLI coverage here. There are no compile-only targets in this table.
+
+## Platform notes
+
+- **Linux** uses `bin/lookback` in both a checkout and an unpacked archive.
+- **macOS** archives lack notarization. Verify the archive and its checksum before using the repository's [macOS instructions](https://github.com/dass-blood/lookback#install) or run from source.
+- **Windows** uses `python bin\lookback` from a checkout or `bin\lookback.cmd` in an archive. The closed-stdout repro returns `untestable` on Windows.
+
+<a href={import.meta.env.BASE_URL + 'compatibility/releases/'}>Inspect the measured releases →</a>

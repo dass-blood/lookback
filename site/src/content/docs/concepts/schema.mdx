@@ -1,0 +1,42 @@
+---
+title: Advisory schema
+description: "Fields, repro conventions and stored statuses used by Lookback."
+---
+One directory under `advisories/` describes one public Blood issue. Its ID is `LB-` followed by the issue number padded to five digits. [The database reader](https://github.com/dass-blood/lookback/blob/main/lookback/db.py) checks the ID against both the directory and the issue number.
+
+## advisory.toml
+
+These fields are required. Unknown keys fail validation.
+
+| Field | Type and meaning |
+| --- | --- |
+| `id`, `issue` | String ID and integer issue number, for example `LB-00917` and `917` |
+| `title`, `summary`, `workaround` | Strings describing the observed behavior, trigger and way around it |
+| `class` | `miscompile`, `data-loss`, `sim` or `regression` |
+| `severity` | `low`, `medium`, `high` or `critical` |
+| `upstream_state` | `open` or `closed` at the last review |
+| `[repro]` | Table of runner settings, which can be empty |
+
+Optional fields are `fix_pr` (integer), `package` (string) and `detector` (boolean, default false). Leave `package` out for compiler and standard library bugs.
+
+Within `[repro]`, `network` and `closed_stdout` default to false. The first marks package downloads. The second runs a program with its output descriptor closed. `fixed_refusals` and `affected_refusals` default to empty lists. They name diagnostics that prevent a bad result or constitute the bug itself.
+
+## repro.blood
+
+Start with `namespace repro`. Add a `control: ` test that exercises the closest working case. A failed control prevents a verdict. A `bug: ` test asserts the correct result. A `trap CODE: ` test expects the named trap. An unexpected diagnostic can make the run untestable.
+
+A package repro also needs `package.blood`. See the [diff package example](https://github.com/dass-blood/lookback/tree/main/advisories/LB-05233). The runner calls `blood pkg lock` before testing it.
+
+## matrix.json
+
+Schema 1 stores `releases[version]` with `banner`, `binary_sha256`, `platform` and `measured`. Each `results[id][version]` holds `status` and a short `evidence` string. When recording a run, the writer relabels successful cells in version order.
+
+| Stored status | List mark | Meaning |
+| --- | --- | --- |
+| `affected` | `X` | The bug reproduced |
+| `unaffected` | `-` | Good result before the first observed failure |
+| `fixed` | `ok` | Good result after an affected release |
+| `untestable` | `?` | No reliable verdict, for example a failed control |
+| Missing cell | blank | No result recorded |
+
+A later release can regress after a fix. Read the actual destination cell. <a href={import.meta.env.BASE_URL + 'reference/catalog/'}>Browse the advisory catalog →</a>
