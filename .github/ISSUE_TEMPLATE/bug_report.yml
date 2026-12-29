@@ -1,0 +1,53 @@
+name: Bug in lookback
+description: The CLI, the GitHub Action or a result in the matrix is wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: For a Blood compiler bug that is missing from the database, use the "New advisory" form.
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is wrong?
+      options:
+        - lookback check
+        - lookback diff or list
+        - lookback verify
+        - A result in the matrix
+        - A hint that is wrong or missing
+        - The GitHub Action
+        - Installation or a release archive
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: The command, its output, and what you expected instead.
+      placeholder: |
+        $ lookback check --version 0.0.25
+        ...
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Blood code
+      description: For a wrong hint, the lines it points at. For the matrix, the advisory ID and what you measured.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: lookback version
+      description: Output of `lookback --version`, or the commit.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Operating system, architecture and Python version.
+      placeholder: macOS 26 arm64, Python 3.13
+    validations:
+      required: true

@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Bug in Blood itself
+    url: https://github.com/anomalyco/blood/issues
+    about: lookback only records bugs. Report new ones upstream first, then add them here.
+  - name: Security problem in lookback
+    url: https://github.com/dass-blood/lookback/security/policy
+    about: Please don't open a public issue with the details.
+  - name: Documentation
+    url: https://dass-blood.github.io/lookback/
+    about: Commands, options and how the measurements work.

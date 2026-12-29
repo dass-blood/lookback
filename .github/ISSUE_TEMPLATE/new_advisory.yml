@@ -1,0 +1,89 @@
+name: New advisory
+description: A bug in a Blood release that lookback doesn't know about.
+title: "New advisory: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        `lookback list` shows what is already there. If you want to write the advisory yourself, [CONTRIBUTING.md](https://github.com/dass-blood/lookback/blob/main/CONTRIBUTING.md) explains how, and you can skip this form.
+  - type: input
+    id: issue
+    attributes:
+      label: Upstream issue
+      description: The advisory ID comes from the issue number, so it has to exist first.
+      placeholder: https://github.com/anomalyco/blood/issues/917
+    validations:
+      required: true
+  - type: dropdown
+    id: class
+    attributes:
+      label: Class
+      options:
+        - miscompile (compiles, wrong result)
+        - data-loss (data is lost or ends up in the wrong place)
+        - sim (the simulator behaves differently from the real system)
+        - regression (valid code that an earlier release accepted)
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: Critical and high are silent wrong results and lost data, by how ordinary the code is that triggers them.
+      options:
+        - critical
+        - high
+        - medium
+        - low
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What goes wrong?
+      description: One or two sentences. What the code should do and what it does.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Repro
+      description: |
+        One file, as small as possible. `control: ` tests pass on every release, `bug: ` tests fail while the bug exists.
+      render: text
+      value: |
+        namespace repro
+
+        test "control: the closest code that works" { assert true }
+
+        test "bug: what should be true" { assert false }
+    validations:
+      required: true
+  - type: textarea
+    id: releases
+    attributes:
+      label: Releases you tried
+      description: The Blood version and what happened on each. Say so if you didn't try some of them.
+      placeholder: |
+        0.0.24: tests pass
+        0.0.25: bug test fails, 6 != 5
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: The matrix is measured on linux-x86_64. Bugs that only exist elsewhere can't be added yet.
+      placeholder: linux-x86_64
+    validations:
+      required: true
+  - type: input
+    id: workaround
+    attributes:
+      label: Workaround
+      description: What to write instead, if you know.
+  - type: input
+    id: refusal
+    attributes:
+      label: Diagnostic code
+      description: If the compiler refuses the program, the code it prints, for example `live_view`.
