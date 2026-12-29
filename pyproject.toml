@@ -1,0 +1,63 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lookback"
+dynamic = ["version"]
+description = "Known bugs in Blood releases, measured, and a CLI that tells you which ones apply to yours."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Jacer Omri" }]
+requires-python = ">=3.11"
+dependencies = []
+keywords = ["blood", "blood-lang", "compiler", "miscompile", "regression", "advisories"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Compilers",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.scripts]
+lookback = "lookback.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/dass-blood/lookback"
+Documentation = "https://dass-blood.github.io/lookback/"
+Issues = "https://github.com/dass-blood/lookback/issues"
+
+[tool.hatch.version]
+path = "lookback/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lookback"]
+
+# The database lives at the top of the repository and goes inside the package.
+[tool.hatch.build.targets.wheel.force-include]
+advisories = "lookback/advisories"
+
+[tool.hatch.build.targets.sdist]
+exclude = ["/.github", "/assets"]
+
+[tool.ruff]
+target-version = "py311"
+extend-include = ["bin/lookback"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["B905", "E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# These check for an old Python themselves.
+"bin/lookback" = ["UP036"]
+"scripts/triage.py" = ["UP036"]
