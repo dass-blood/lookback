@@ -92,9 +92,14 @@ def _walk(root):
 
 def read_sources(root):
     root = Path(root)
-    base = root if root.is_dir() else root.parent
+    if root.is_dir():
+        base, paths = root, _walk(root)
+    elif root.is_file():
+        base, paths = root.parent, [root]
+    else:
+        return []
     sources = []
-    for path in _walk(root) if root.is_dir() else [root]:
+    for path in paths:
         if path.name not in MANIFESTS and path.stat().st_size <= MAX_SOURCE_BYTES:
             sources.append(Source(path.relative_to(base).as_posix(), path.read_text(encoding="utf-8", errors="replace")))
     return sources

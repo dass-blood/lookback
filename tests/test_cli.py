@@ -147,7 +147,10 @@ class Check(TempCase):
     def test_only_files_are_scanned(self):
         self.pin("0.0.25")
         (self.dir / "gone.blood").symlink_to("nowhere")
-        os.mkfifo(self.dir / "pipe.blood")
+        pipe = self.dir / "pipe.blood"
+        os.mkfifo(pipe)
+        with mock.patch.object(Path, "read_text", side_effect=AssertionError("read a pipe")):
+            self.assertEqual(project.read_sources(pipe), [])
         self.write("app.blood", "fn f() {}")
         self.assertEqual([s.path for s in project.read_sources(self.dir)], ["app.blood"])
 
