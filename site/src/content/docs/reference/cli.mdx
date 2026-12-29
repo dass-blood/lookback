@@ -22,15 +22,15 @@ Report applicable advisories, workarounds, upstream links and any matching sourc
 | `--fail-on LEVEL` | Default report only. Exit 1 for an applicable advisory at this level or worse. Levels ascend from `low` through `medium` and `high` to `critical`. |
 | `--hits-only` | Off by default. Limit threshold decisions to advisories with hints. Leaves report rows intact. |
 | `--ignore ID` | Omit one advisory. Repeat the flag for more. Default none. Unknown IDs are errors. |
-| `--max-hints N` | Show up to 5 hints per advisory by default. Changes text display only. |
+| `--max-hints N` | Positive number of hints to show per advisory. Default 5. Changes text display only. |
 
-Discovery looks upward for `workspace.blood` first, then `package.blood`. It reads `toolchain:` at that root. Without a pin, one distinct official Blood tag in `package.lock` can supply the release. A measured package lock version takes precedence for that package. Lookback omits package bugs for unused dependencies in a detected project.
+Discovery looks upward for `workspace.blood` first, then `package.blood`. It reads `toolchain:` at that root. Without a pin, one distinct official Blood tag in `package.lock` can supply the release. A measured package lock version takes precedence for that package. If the locked version has no measurements, the report says so and falls back to the compiler release. Lookback omits package bugs for unused dependencies in a detected project.
 
 ```sh
 lookback check . --fail-on high --hits-only --max-hints 2
 ```
 
-An unmeasured release produces a notice and exit 0 in report mode. With a threshold it is an error. Read `measured` before interpreting an empty report.
+An unmeasured compiler or package release produces a notice and exit 0 in report mode. With a threshold it is an error. Read `measured` before interpreting an empty report.
 
 ## diff
 
@@ -75,7 +75,7 @@ Requires a runnable Blood toolchain. This command executes the advisory programs
 | `--only ID` | Repeat to select specific advisories. Default all. |
 | `--offline` | Skip repros marked `network`. By default run them too. |
 | `--jobs N` | Positive worker count. Default half the logical CPU count rounded down, clamped to 1–6. If unknown, use one worker. |
-| `--update` | Write outcomes and release metadata. Default compare only. A successful update returns 0 even with mismatches. |
+| `--update` | Write outcomes and release metadata. Default compare only. A successful update returns 0 even with mismatches. Refuses to add results from another platform to the matrix. |
 | `--matrix PATH` | Internal path override for reading and writing the matrix. Defaults to `advisories/matrix.json` in the checkout or bundled package. A missing file starts empty. |
 
 ```sh
@@ -90,7 +90,8 @@ A leading `+` marks a new measurement, `!` a mismatch and a space a match. Both 
 | --- | --- |
 | `0` | Completed, including report-only findings, new measurements and successful updates |
 | `1` | `check` met the threshold or `verify` found a mismatch without `--update` |
-| `2` | Invalid arguments, missing pin, unknown ID, required measurement absent, database validation error, compiler lookup failure or broken output pipe |
+| `2` | Invalid arguments, missing pin, unknown ID, required measurement absent, database validation error, unreadable file, compiler that cannot run or broken output pipe |
+| `130` | Interrupted with Ctrl+C |
 
 Example failure outside a Blood project, without a version override
 
@@ -114,7 +115,8 @@ Every result has integer `schema` equal to `1`. A shared advisory object has str
 
 - `version` and `version_from` are strings. `measured` is a boolean and `files_scanned` an integer.
 - `advisories` is an array of shared objects with strings `measured_on` and `evidence`, nullable strings `note` and `fixed_in`, boolean `has_detector` and an array `hints`. Each hint has string `path`, integer `line` and string `note`. JSON includes all hints.
-- `untestable` and `failing` are arrays of IDs. The former covers the selected release. The latter reflects threshold and hint policy.
+- `untestable` and `failing` are arrays of IDs. The former covers the selected release without ignored advisories. The latter reflects threshold and hint policy.
+- `unmeasured_packages` maps a package to its locked release if the matrix lacks that release.
 
 ### Diff result
 

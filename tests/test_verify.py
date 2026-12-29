@@ -8,10 +8,10 @@ that download packages.
 import os
 import shutil
 import unittest
+from unittest import mock
 
 from lookback import db, verify
-
-from .helpers import TempCase, lookback, lookback_json
+from tests.helpers import TempCase, lookback, lookback_json
 
 BINARIES = [b for b in os.environ.get("LOOKBACK_BLOOD", "").split(os.pathsep) if b] or (
     ["blood"] if shutil.which("blood") else [])
@@ -81,11 +81,34 @@ class FakeBlood(TempCase):
         self.assertIn("(recorded: fixed)", out)
         self.assertIn("not the binary the matrix was recorded with", out)
 
+    def test_update_keeps_to_one_platform(self):
+        matrix = self.dir / "matrix.json"
+        recorded = db.Matrix()
+        recorded.record("1.0.0", {"platform": "plan9-mips"}, {"LB-00917": ("ok", "e")})
+        recorded.save(matrix)
+        before = matrix.read_bytes()
+        args = ("verify", "--only", "LB-00917", "--matrix", matrix, "--blood", self.blood("1.0.1", True))
+        code, _, err = lookback(*args, "--update")
+        self.assertEqual(code, 2)
+        self.assertIn("measured on plan9-mips", err)
+        self.assertEqual(matrix.read_bytes(), before)
+        self.assertEqual(lookback(*args)[0], 0)
+
+    def test_repros_do_not_share_a_store(self):
+        with mock.patch.dict(os.environ, {"BLOOD_DB": "x", "BLOOD_STD_STORE": "x", "BLOOD_CC": "cc"}):
+            env = verify._environment()
+        self.assertEqual(("BLOOD_DB" in env, "BLOOD_STD_STORE" in env, env["BLOOD_CC"]), (False, False, "cc"))
+
     def test_errors(self):
         self.assertEqual(lookback("verify", "--blood", self.dir / "none")[0], 2)
         self.assertEqual(lookback("verify", "--only", "LB-1")[0], 2)
         not_blood = self.program("other", "#!/bin/sh\necho hello\n", "@echo hello\n")
         self.assertIn("--version printed", lookback("verify", "--blood", not_blood)[2])
+        self.assertEqual(lookback("verify", "--blood", not_blood, "--jobs", "0")[0], 2)
+        with mock.patch("subprocess.Popen", side_effect=OSError(8, "Exec format error")):
+            code, _, err = lookback("verify", "--blood", not_blood)
+        self.assertEqual(code, 2)
+        self.assertRegex(err, r"^lookback: cannot run .*: Exec format error\n$")
 
 
 @unittest.skipUnless(BINARIES, "no blood on PATH and LOOKBACK_BLOOD is not set")

@@ -7,7 +7,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
 [![Blood 0.0.19-0.0.26](https://img.shields.io/badge/blood-0.0.19--0.0.26-555)](#what-was-measured)
 
-# lookback
+# <img src="assets/icon.png" width="36" height="36" align="absmiddle" alt=""> lookback
 
 Known bugs in [Blood](https://github.com/anomalyco/blood) releases, each with a small program that shows it, and a CLI that tells you which ones apply to the release you pin.
 
@@ -34,6 +34,50 @@ Introduced: 2
 Still affected: 14
   ...
 ```
+
+## GitHub Action
+
+Check the Blood version pinned in your project on every pull request. The action uses the database bundled with the tag and needs only Bash and Python 3.11+. It does not install Blood, run project code or require a token.
+
+Save this as `.github/workflows/lookback.yml` to report advisories in the job summary.
+
+```yaml
+name: Blood advisory report
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  lookback:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dass-blood/lookback@v0.1.0
+        id: blood
+```
+
+| Input | Default | What it does |
+| --- | --- | --- |
+| `path` | `.` | Check a project directory or source file. |
+| `version` | project pin | Override the compiler version, for example `0.0.26`. |
+| `fail-on` | report only | Fail at or above `low`, `medium`, `high` or `critical`. |
+| `hits-only` | `false` | Limit threshold failures to advisories with source hints. |
+| `ignore` | empty | Omit reviewed IDs separated by whitespace. |
+
+To fail on high and critical source matches, replace the last step with this one.
+
+```yaml
+      - uses: dass-blood/lookback@v0.1.0
+        id: blood
+        with:
+          fail-on: high
+          hits-only: true
+```
+
+Source patterns can miss bugs. With a threshold, an unmeasured compiler or applicable locked package fails the check. Report-only mode warns about missing measurements. Update the action pin to pick up new advisories.
+
+Use `${{ steps.blood.outputs.version }}` in later steps. The other outputs are `measured` (true or false for the compiler), `advisory-count`, `match-count` (advisories with source hints) and `failing-ids` (a JSON array). See the [action reference](https://dass-blood.github.io/lookback/reference/action/).
 
 ## Install
 
@@ -89,11 +133,12 @@ These are hints. They match tokens and know nothing about types, so they can be 
 | `--fail-on LEVEL` | exit 1 if an advisory is `low`, `medium`, `high`, `critical` or worse |
 | `--hits-only` | with `--fail-on`, count only advisories that have a hint |
 | `--ignore ID` | leave an advisory out, repeatable |
+| `--max-hints N` | print at most N hints per advisory, 5 by default |
 | `--json` | machine-readable output, also for the other commands |
 
 Every measured release has at least one critical advisory, so plain `--fail-on critical` always fails today. In CI, use `--hits-only`, or `--ignore` what you have looked at.
 
-Exit codes: 0 fine, 1 `--fail-on` matched, 2 error. With `--fail-on`, a release that has no measurements is an error, not a pass.
+Exit codes: 0 fine, 1 `--fail-on` matched, 2 error. With `--fail-on`, a release that has no measurements is an error, not a pass. That goes for the locked release of `sql` or `diff` too.
 
 ### diff
 
@@ -111,19 +156,7 @@ lookback verify --blood ~/blood-0.0.24/blood --blood ~/blood-0.0.25/blood
 lookback verify --blood ./new/blood --update
 ```
 
-Runs every repro and compares the result with the matrix. It exits 1 if they differ. `--update` writes the results, which is how a new release is added. One release takes about 15 seconds on a 12-thread desktop once Blood's packages are in its cache. `--offline` skips the two repros that download packages.
-
-## GitHub Action
-
-```yaml
-- uses: actions/checkout@v7
-- uses: dass-blood/lookback@main
-  with:
-    fail-on: high
-    hits-only: true
-```
-
-Inputs: `path`, `version`, `fail-on`, `hits-only`, `ignore` (IDs separated by spaces). Without `fail-on` it only reports.
+Runs every repro and compares the result with the matrix. It exits 1 if they differ. `--update` writes the results, which is how a new release is added. It refuses to mix platforms, so the matrix here only takes results from Linux x86_64. One release takes about 15 seconds on a 12-thread desktop once Blood's packages are in its cache. `--offline` skips the two repros that download packages.
 
 ## What was measured
 

@@ -14,9 +14,8 @@ import urllib.parse
 from unittest import mock
 
 from lookback import db, github, triage
-
-from .helpers import WINDOWS, TempCase, fake_blood, run, script
-from .test_verify import choice
+from tests.helpers import WINDOWS, TempCase, fake_blood, run, script
+from tests.test_verify import choice
 
 BODY = """**Version**
 `blood 0.0.25`

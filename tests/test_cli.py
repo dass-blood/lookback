@@ -4,10 +4,10 @@ import shutil
 import subprocess
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from lookback import db, project
-
-from .helpers import REPO, WINDOWS, TempCase, lookback, lookback_json, script
+from tests.helpers import REPO, WINDOWS, TempCase, lookback, lookback_json, script
 
 LOCK = """Lock {
   deps: [
@@ -64,6 +64,28 @@ class Check(TempCase):
         row = [a for a in lookback_json("check", self.dir)[1]["advisories"] if a["id"] == "LB-05233"]
         self.assertEqual(row[0]["measured_on"], "0.0.23")
 
+    def test_unmeasured_package_release(self):
+        self.pin("0.0.23", ', deps: [Dep { name: "diff", source: .Blood }]')
+        self.write("package.lock", LOCK % "0.0.99")
+        code, got = lookback_json("check", self.dir)
+        self.assertEqual((code, got["unmeasured_packages"]), (0, {"diff": "0.0.99"}))
+        row = [a for a in got["advisories"] if a["id"] == "LB-05233"][0]
+        self.assertEqual(row["measured_on"], "0.0.23")
+        self.assertIn("locked to 0.0.99", row["note"])
+        self.assertIn("No measurements for `diff` 0.0.99", lookback("check", self.dir)[1])
+        code, _, err = lookback("check", self.dir, "--fail-on", "critical", "--hits-only")
+        self.assertEqual(code, 2)
+        self.assertIn("`diff` 0.0.99", err)
+        self.assertEqual(lookback("check", self.dir, "--fail-on", "critical", "--hits-only", "--ignore", "LB-05233")[0], 0)
+
+    def test_dependency_fields_in_any_order(self):
+        for dep in ('source: .Blood, name: "diff"', 'source: .Git { url: "}", tag: "v1" }, name: "diff"',
+                    'caps: [.Clock]\n name : "diff"'):
+            self.pin("0.0.23", f', deps: [Dep {{ {dep} }}, Dep {{ name: "csv" }}]')
+            self.assertEqual(set(project.load(self.dir).packages), {"diff", "csv"}, dep)
+        self.pin("0.0.23", ', grants: [Grant { name: "diff" }], deps: [Dep { source: .X { name: "diff" } }]')
+        self.assertEqual(project.load(self.dir).packages, {})
+
     def test_package_advisory_needs_the_package(self):
         self.pin("0.0.23")
         self.assertNotIn("LB-05233", ids(lookback_json("check", self.dir)[1]["advisories"]))
@@ -113,6 +135,31 @@ class Check(TempCase):
         self.assertIn("does not pin a toolchain", err)
         self.assertEqual(lookback("check", self.dir, "--version", "latest")[0], 2)
         self.assertEqual(lookback("check", self.dir, "--version", "0.0.25", "--ignore", "LB-1")[0], 2)
+        for count in ("0", "-1", "x"):
+            self.assertEqual(lookback("check", self.dir, "--version", "0.0.25", f"--max-hints={count}")[0], 2)
+
+    def test_ignored_advisory_is_not_listed_as_untestable(self):
+        args = ("check", self.dir, "--version", "0.0.19")
+        self.assertEqual(lookback_json(*args)[1]["untestable"], ["LB-11251"])
+        self.assertEqual(lookback_json(*args, "--ignore", "LB-11251")[1]["untestable"], [])
+
+    @unittest.skipIf(WINDOWS, "needs symbolic links and named pipes")
+    def test_only_files_are_scanned(self):
+        self.pin("0.0.25")
+        (self.dir / "gone.blood").symlink_to("nowhere")
+        pipe = self.dir / "pipe.blood"
+        os.mkfifo(pipe)
+        with mock.patch.object(Path, "read_text", side_effect=AssertionError("read a pipe")):
+            self.assertEqual(project.read_sources(pipe), [])
+        self.write("app.blood", "fn f() {}")
+        self.assertEqual([s.path for s in project.read_sources(self.dir)], ["app.blood"])
+
+    def test_unreadable_file(self):
+        self.pin("0.0.25")
+        with mock.patch.object(project, "read_sources", side_effect=PermissionError(13, "Permission denied", "a.blood")):
+            code, _, err = lookback("check", self.dir)
+        self.assertEqual(code, 2)
+        self.assertRegex(err, r"^lookback: .*Permission denied: 'a\.blood'\n$")
 
     def test_store_and_dependencies_are_not_scanned(self):
         self.pin("0.0.25")
@@ -175,6 +222,21 @@ class Entrypoints(TempCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("LB-00917", done.stdout)
 
+    @unittest.skipIf(WINDOWS, "needs a shell with pipes and >&-")
+    def test_closed_output(self):
+        tool = script("bin/lookback")[0]
+        done = subprocess.run(["sh", "-c", 'exec "$0" list >&-', tool], capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        read, write = os.pipe()
+        os.close(read)
+        done = subprocess.run([tool, "list"], stdout=write, stderr=subprocess.PIPE, text=True)
+        os.close(write)
+        self.assertEqual((done.returncode, done.stderr), (2, ""))
+
+    def test_interrupt(self):
+        with mock.patch.object(db, "load", side_effect=KeyboardInterrupt):
+            self.assertEqual(lookback("list"), (130, "", "lookback: interrupted\n"))
+
     def run_action(self, **inputs):
         """Runs the shell block of action.yml the way a runner would."""
         text = (REPO / "action.yml").read_text(encoding="utf-8")
@@ -183,7 +245,8 @@ class Entrypoints(TempCase):
                  "LOOKBACK_HITS_ONLY": "false", "LOOKBACK_IGNORE": "", **inputs}
         for name in given:
             self.assertIn(name + ":", text)
-        env = {**os.environ, "GITHUB_ACTION_PATH": str(REPO), **given}
+        env = {**os.environ, "GITHUB_ACTION_PATH": str(REPO), **given,
+               "GITHUB_OUTPUT": str(self.dir / "outputs"), "GITHUB_STEP_SUMMARY": str(self.dir / "summary")}
         return subprocess.run([find_bash(), "-e", "-c", shell], env=env, capture_output=True, text=True)
 
     def test_action(self):
@@ -195,6 +258,32 @@ class Entrypoints(TempCase):
         self.assertEqual(
             self.run_action(LOOKBACK_FAIL_ON="critical",
                             LOOKBACK_IGNORE="LB-00917 LB-05452").returncode, 0)
+
+    def test_action_outputs_and_summary(self):
+        project = self.dir / "directory with spaces"
+        shutil.copytree(REPO / "tests/fixtures/project", project)
+        done = self.run_action(LOOKBACK_PATH=str(project), LOOKBACK_FAIL_ON="critical", LOOKBACK_HITS_ONLY="true")
+        self.assertEqual(done.returncode, 1, done.stderr)
+        outputs = dict(line.split("=", 1) for line in (self.dir / "outputs").read_text().splitlines())
+        self.assertEqual(outputs["version"], "0.0.25")
+        self.assertEqual(outputs["measured"], "true")
+        self.assertGreater(int(outputs["advisory-count"]), 0)
+        self.assertEqual(outputs["match-count"], "1")
+        self.assertEqual(json.loads(outputs["failing-ids"]), ["LB-00917"])
+        self.assertIn("**Threshold reached:** LB-00917", (self.dir / "summary").read_text(encoding="utf-8"))
+
+    def test_action_rejects_bad_inputs(self):
+        self.write("package.blood", 'Package { name: "app", toolchain: "0.0.25" }')
+        for args in ({"LOOKBACK_HITS_ONLY": "yes"}, {"LOOKBACK_IGNORE": "--help"},
+                     {"LOOKBACK_FAIL_ON": "severe"}, {"LOOKBACK_PATH": "--help"}):
+            with self.subTest(args=args):
+                self.assertEqual(self.run_action(**args).returncode, 2)
+        self.assertFalse((self.dir / "outputs").exists())
+
+    def test_action_unmeasured_release(self):
+        self.assertEqual(self.run_action(LOOKBACK_VERSION="0.0.99").returncode, 0)
+        self.assertIn("measured=false", (self.dir / "outputs").read_text().splitlines())
+        self.assertIn("no measurements", (self.dir / "summary").read_text(encoding="utf-8"))
 
     def test_json_is_valid_for_every_release(self):
         for version in db.Matrix.load().releases:

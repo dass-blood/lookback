@@ -5,7 +5,6 @@ import argparse
 import datetime
 import hashlib
 import json
-import os
 import platform
 import re
 import shutil
@@ -17,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PureWindowsPath
 
 from . import cli, db, github, verify
-from .cli import ERROR, FOUND, OK, Failure
+from .cli import FOUND, OK, Failure
 from .source import Source
 
 REPO = db.UPSTREAM.removeprefix("https://github.com/")
@@ -573,12 +572,6 @@ def _issue(text):
     return int(number)
 
 
-def _count(text):
-    if not text.isascii() or not text.isdigit() or int(text) == 0:
-        raise argparse.ArgumentTypeError(f"not a positive number: {text}")
-    return int(text)
-
-
 def _repo(text):
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", text, re.ASCII):
         raise argparse.ArgumentTypeError(f"not OWNER/NAME: {text}")
@@ -605,7 +598,7 @@ def _parser():
     s.add_argument("--class", dest="cls", action="append", choices=db.CLASSES, help="repeatable (default: all)")
     s.add_argument("--state", choices=("open", "closed", "all"), default="all")
     s.add_argument("--since", type=_date, metavar="YYYY-MM-DD", help="only issues opened on or after this day")
-    s.add_argument("--limit", type=_count, default=20, metavar="N", help="show this many (default 20)")
+    s.add_argument("--limit", type=cli.positive, default=20, metavar="N", help="show this many (default 20)")
     s.add_argument("--json", action="store_true")
     s.set_defaults(run=cmd_scan)
 
@@ -634,7 +627,7 @@ def _parser():
     r.add_argument("--update", action="store_true", help="with --measure, write the results to the matrix")
     r.add_argument("--only", action="append", default=[], metavar="ID", help="look at this advisory, repeatable")
     r.add_argument("--offline", action="store_true", help="leave out repros that download packages")
-    r.add_argument("--jobs", type=_count, metavar="N")
+    r.add_argument("--jobs", type=cli.positive, metavar="N")
     r.add_argument("--json", action="store_true")
     r.set_defaults(run=cmd_releases)
     return p
@@ -646,11 +639,4 @@ def main(argv=None):
         argv = ["scan", *argv]
     cli.tolerate_odd_characters()
     args = _parser().parse_args(argv)
-    try:
-        return args.run(args)
-    except (Failure, github.GitHubError, db.DatabaseError, verify.VerifyError) as e:
-        print(f"triage: {e}", file=sys.stderr)
-        return ERROR
-    except BrokenPipeError:
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        return ERROR
+    return cli.guard("triage", lambda: args.run(args), github.GitHubError)
