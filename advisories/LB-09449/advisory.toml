@@ -1,0 +1,13 @@
+id = "LB-09449"
+title = "`assert!(x)` checks the opposite of x"
+class = "miscompile"
+severity = "medium"
+issue = 9449
+upstream_state = "open"
+detector = true
+summary = "Rust's `assert!(x)` is read as `assert !(x)` without a warning. A wrong value passes and a right one traps. `assert_eq!` and `debug_assert!` are refused with a hint."
+workaround = "Write `assert x`. Write `assert !(x)`, with a space, if you mean the negation."
+
+[repro]
+fixed_refusals = []
+affected_refusals = []

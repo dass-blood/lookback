@@ -1,0 +1,21 @@
+namespace repro
+
+fn run_storable<T: std.Storable>(make: () -> Option<T>, handle: (move T) -> u64) -> u64 {
+    let made: Option<T> = make()
+    if move made is .Some(next) { return handle(move next) }
+    0
+}
+
+fn run<T>(make: () -> Option<T>, handle: (move T) -> u64) -> u64 {
+    let made: Option<T> = make()
+    if move made is .Some(next) { return handle(move next) }
+    0
+}
+
+test "control: with a std.Storable bound" {
+    assert run_storable<u64>(|| -> Option<u64> { .Some(7) }, |move n: u64| -> u64 { n }) == 7
+}
+
+test "bug: a value made by a call is moved into a callback" {
+    assert run<u64>(|| -> Option<u64> { .Some(7) }, |move n: u64| -> u64 { n }) == 7
+}

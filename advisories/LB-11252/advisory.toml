@@ -1,0 +1,12 @@
+id = "LB-11252"
+title = "Moving a generic value made by a call into a callback is refused"
+class = "regression"
+severity = "medium"
+issue = 11252
+upstream_state = "open"
+summary = "A `T` that comes from calling a closure can't be handed to a `(move T) -> R` parameter. It is refused with `cannot_mutate_immutable_borrow` although nothing is borrowed, and none of the fixes in the message apply."
+workaround = "Add a `std.Storable` bound to the type parameter."
+
+[repro]
+fixed_refusals = []
+affected_refusals = ["cannot_mutate_immutable_borrow"]

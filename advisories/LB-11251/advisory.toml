@@ -1,0 +1,12 @@
+id = "LB-11251"
+title = "A recursive call is refused when another branch inserts into a Vec"
+class = "regression"
+severity = "medium"
+issue = 11251
+upstream_state = "open"
+summary = "In a method of a recursive generic type, `n.items.insert(0, move v)?` in one branch and `n.below[0].add(move v)?` in the other are refused with `live_view`. The message says to make `n` `mut`, which it already is."
+workaround = "Pass the value down as `mut slot: Option<V>` and take it out where it is inserted."
+
+[repro]
+fixed_refusals = []
+affected_refusals = ["live_view"]

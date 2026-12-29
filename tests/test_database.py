@@ -51,7 +51,9 @@ class Database(unittest.TestCase):
     def test_regressions_started_after_a_good_release(self):
         for a in self.advisories:
             if a.cls == "regression":
-                self.assertEqual(self.matrix.status(a.id, self.matrix.releases[0]), "unaffected", a.id)
+                measured = [s for s in (self.matrix.status(a.id, v) for v in self.matrix.releases)
+                            if s != "untestable"]
+                self.assertEqual(measured[0], "unaffected", a.id)
 
     def test_repros_have_a_control_and_a_bug_test(self):
         for a in self.advisories:

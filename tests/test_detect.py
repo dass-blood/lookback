@@ -14,7 +14,7 @@ class OnRepros(unittest.TestCase):
     LINES = {
         "LB-00917": [21], "LB-01982": [15, 23], "LB-04410": [10], "LB-05180": [6],
         "LB-05452": [22], "LB-05652": [24], "LB-05942": [10], "LB-05944": [5],
-        "LB-06730": [17], "LB-09078": [16],
+        "LB-06730": [17], "LB-09078": [16], "LB-09449": [9],
     }
 
     def test_each_detector_finds_its_repro_and_no_other(self):
@@ -96,8 +96,13 @@ class Snippets(unittest.TestCase):
         self.assertEqual(hits("LB-09078", inline.replace("-> ()", "-> () fails E"), call), [])
         self.assertEqual(hits("LB-09078", inline.replace("@inline\n", ""), call), [])
 
+    def test_rust_assert(self):
+        self.assertEqual(hits("LB-09449", "let n = 1\nassert!(n == 1)"), [2])
+        for text in ("assert !(n == 1)", "assert !ok", "assert (n != 1)", "assert_eq!(n, 1)", "// assert!(n == 1)"):
+            self.assertEqual(hits("LB-09449", text), [], text)
+
     def test_broken_source_does_not_crash(self):
-        for text in ("", "fn", "fn f(", "}}}((", "let s = \"open", "f(v, g(mut", "@inline", "if x is"):
+        for text in ("", "fn", "fn f(", "}}}((", "let s = \"open", "f(v, g(mut", "@inline", "if x is", "assert!"):
             for advisory_id in detect.DETECTORS:
                 hits(advisory_id, text)
 

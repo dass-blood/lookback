@@ -235,6 +235,15 @@ def failing_closure_to_inline(sources):
                     break
 
 
+def rust_assert(sources):
+    for src in sources:
+        for i, token in enumerate(src.tokens):
+            # With a space, `assert !(x)` is how Blood writes a negated check.
+            if (token.text == "assert" and src.text(i + 1) == "!" and src.text(i + 2) == "("
+                    and src.tokens[i + 1].start == token.start + len("assert")):
+                yield Hit(src.path, token.line, "`assert!(x)` means `assert !(x)`")
+
+
 DETECTORS = {
     "LB-00917": argument_changed_by_later_argument,
     "LB-01982": mut_on_if_or_match,
@@ -246,6 +255,7 @@ DETECTORS = {
     "LB-05944": indexed_len_field,
     "LB-06730": uppercase_shorthand_pattern,
     "LB-09078": failing_closure_to_inline,
+    "LB-09449": rust_assert,
 }
 
 

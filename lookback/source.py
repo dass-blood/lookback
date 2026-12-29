@@ -25,6 +25,7 @@ class Token:
     text: str
     kind: str
     line: int
+    start: int
 
 
 class Source:
@@ -38,7 +39,7 @@ class Source:
             kind = "str" if m["raw"] or m["str"] or m["char"] else m.lastgroup
             # String contents never look like code.
             body = '""' if kind == "str" else m[0]
-            self.tokens.append(Token(body, kind, bisect_right(starts, m.start()) + 1))
+            self.tokens.append(Token(body, kind, bisect_right(starts, m.start()) + 1, m.start()))
         self.close = self._match_brackets()
         self._openers = sorted(self.close)
 

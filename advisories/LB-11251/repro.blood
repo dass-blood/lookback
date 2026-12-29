@@ -1,0 +1,34 @@
+namespace repro
+
+// Before 0.0.24 a recursive generic type passes the check but does not link
+// (issue 700), so the control fails there. The refusal needs such a type.
+struct Node<V> { items: Vec<V>, below: Vec<Node<V>> }
+
+fn Node.add_slot<V: std.Storable>(mut n: Node<V>, mut slot: Option<V>) fails { std.NotFound } {
+    if n.below.is_empty() {
+        if slot.take() is .Some(v) { n.items.insert(0, move v)? }
+    } else {
+        n.below[0].add_slot(mut slot)?
+    }
+}
+
+fn Node.add<V: std.Storable>(mut n: Node<V>, move v: V) fails { std.NotFound } {
+    if n.below.is_empty() { n.items.insert(0, move v)? } else { n.below[0].add(move v)? }
+}
+
+fn tree() -> Node<u64> {
+    Node<u64> { items: [], below: [Node<u64> { items: [], below: [] }] }
+}
+
+test "control: the value handed down in an Option" {
+    let root = tree()
+    let slot: Option<u64> = .Some(7)
+    root.add_slot(mut slot)?
+    assert root.below[0].items == [7]
+}
+
+test "bug: insert in one branch and a recursive call in the other" {
+    let root = tree()
+    root.add(7)?
+    assert root.below[0].items == [7]
+}

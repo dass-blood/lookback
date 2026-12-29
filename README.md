@@ -5,22 +5,22 @@ Known bugs in [Blood](https://github.com/anomalyco/blood) releases, each with a 
 Blood ships a release almost every day, and some of its bugs are silent: the program compiles and returns the wrong value. The issue tracker says when a bug was reported and closed. It doesn't say which releases have it. lookback runs a repro on every release and records what happened.
 
 ```
-$ lookback diff 0.0.23 0.0.24
-Blood 0.0.23 -> 0.0.24
+$ lookback diff 0.0.25 0.0.26
+Blood 0.0.25 -> 0.0.26
 
-Fixed: 4
-  LB-05243  critical  data-loss     Prints go into the first opened file when stdout is closed
-  LB-05233  high      data-loss     merge_lines_3way applies an edit made on both sides twice
-  LB-05942  high      miscompile    Inclusive slices compute hi + 1 in the index type
-  LB-05944  medium    miscompile    `.len` on an indexed fixed array skips the bounds check
-
-Introduced: 4
-  LB-08021  medium    regression    A `?` temporary in a loop is refused when the callee stores it twice
+Fixed: 6
+  LB-07622  critical  data-loss     sql.migrate deletes child rows in a SQLite table rebuild
+  LB-05652  high      miscompile    `?` in a closure with an inferred return type raises instead of returning
+  LB-06730  high      miscompile    Uppercase field shorthand in a pattern compares with a constant
+  LB-07225  medium    regression    A match on an indexed view inside a loop is refused
   LB-08305  medium    regression    A closure called twice in the block of an @inline helper is refused
-  LB-08418  medium    regression    Reading a field of `option ?? Default {}` is refused
   LB-09133  medium    regression    A moved Vec edited through a helper and reassigned is refused
 
-Still affected: 16
+Introduced: 2
+  LB-11251  medium    regression    A recursive call is refused when another branch inserts into a Vec
+  LB-11252  medium    regression    Moving a generic value made by a call into a callback is refused
+
+Still affected: 14
   ...
 ```
 
@@ -103,49 +103,56 @@ Inputs: `path`, `version`, `fail-on`, `hits-only`, `ignore` (IDs separated by sp
 
 ## What was measured
 
-27 advisories on seven releases, 0.0.19 to 0.0.25, on 2026-12-28. All runs used the official `linux-x86_64` binaries. Their SHA-256 is in [`advisories/matrix.json`](advisories/matrix.json), next to the evidence for each result.
+30 advisories on eight releases, 0.0.19 to 0.0.26, on 2026-12-29. All runs used the official `linux-x86_64` binaries. Their SHA-256 is in [`advisories/matrix.json`](advisories/matrix.json), next to the evidence for each result.
 
 ```
-                                    19  20  21  22  23  24  25
-LB-00917  critical  miscompile       X   X   X   X   X   X   X  A later mut argument changes an earlier argument
-LB-01982  critical  miscompile       X   X   X   X  ok  ok  ok  mut on an if or match argument writes to a copy
-LB-02695  medium    sim              X   X   X   X  ok  ok  ok  SimNet drop_one_in cuts holes in TCP streams
-LB-04410  critical  miscompile       X   X   X   X  ok  ok  ok  The block after `if x is .A { }` is skipped
-LB-05180  high      miscompile       X   X   X   X   X   X   X  Comparison operators ignore a custom Eq or Ord on a refined type
-LB-05233  high      data-loss        X   X   X   X   X  ok  ok  merge_lines_3way applies an edit made on both sides twice
-LB-05243  critical  data-loss        X   X   X   X   X  ok  ok  Prints go into the first opened file when stdout is closed
-LB-05418  medium    regression       -   -   -   -   X   X   X  An owned generic result through a closure wrapper is refused
-LB-05452  critical  miscompile       X   X   X   X   X   X   X  `?` skips an enclosing catch in functions that return Result
-LB-05652  high      miscompile       X   X   X   X   X   X   X  `?` in a closure with an inferred return type raises instead of returning
-LB-05942  high      miscompile       X   X   X   X   X  ok  ok  Inclusive slices compute hi + 1 in the index type
-LB-05944  medium    miscompile       X   X   X   X   X  ok  ok  `.len` on an indexed fixed array skips the bounds check
-LB-06730  high      miscompile       X   X   X   X   X   X   X  Uppercase field shorthand in a pattern compares with a constant
-LB-06929  high      miscompile       X   X   X   X   X   X   X  A write through a second name of a value is lost
-LB-07225  medium    regression       -   -   -   -   X   X   X  A match on an indexed view inside a loop is refused
-LB-07622  critical  data-loss        X   X   X   X   X   X   X  sql.migrate deletes child rows in a SQLite table rebuild
-LB-08021  medium    regression       -   -   -   -   -   X  ok  A `?` temporary in a loop is refused when the callee stores it twice
-LB-08305  medium    regression       -   -   -   -   -   X   X  A closure called twice in the block of an @inline helper is refused
-LB-08418  medium    regression       -   -   -   -   -   X   X  Reading a field of `option ?? Default {}` is refused
-LB-09078  high      miscompile       X   X   X   X   X   X   X  A closure passed to an @inline function can fail through a callback that cannot
-LB-09133  medium    regression       -   -   -   -   -   X   X  A moved Vec edited through a helper and reassigned is refused
-LB-09972  medium    sim              X   X   X   X   X   X   X  SimNet recv on a blocking socket fails instead of waiting
-LB-09973  medium    sim              X   X   X   X   X   X   X  A healed SimNet partition leaves a hole in a TCP stream
-LB-09975  medium    sim              X   X   X   X   X   X   X  SimNet refuses recv on a bound UDP socket
-LB-10058  medium    sim              X   X   X   X   X   X   X  SimFs runs out of staging file names after 64 crashes
-LB-10059  low       sim              X   X   X   X   X   X   X  MemFs and SimFs report Invalid where the host reports EBADF
-LB-10790  medium    sim              X   X   X   X   X   X   X  SimFs never loses an unsynced copy_file
+                                    19  20  21  22  23  24  25  26
+LB-00917  critical  miscompile       X   X   X   X   X   X   X   X  A later mut argument changes an earlier argument
+LB-01982  critical  miscompile       X   X   X   X  ok  ok  ok  ok  mut on an if or match argument writes to a copy
+LB-02695  medium    sim              X   X   X   X  ok  ok  ok  ok  SimNet drop_one_in cuts holes in TCP streams
+LB-04410  critical  miscompile       X   X   X   X  ok  ok  ok  ok  The block after `if x is .A { }` is skipped
+LB-05180  high      miscompile       X   X   X   X   X   X   X   X  Comparison operators ignore a custom Eq or Ord on a refined type
+LB-05233  high      data-loss        X   X   X   X   X  ok  ok  ok  merge_lines_3way applies an edit made on both sides twice
+LB-05243  critical  data-loss        X   X   X   X   X  ok  ok  ok  Prints go into the first opened file when stdout is closed
+LB-05418  medium    regression       -   -   -   -   X   X   X   X  An owned generic result through a closure wrapper is refused
+LB-05452  critical  miscompile       X   X   X   X   X   X   X   X  `?` skips an enclosing catch in functions that return Result
+LB-05652  high      miscompile       X   X   X   X   X   X   X  ok  `?` in a closure with an inferred return type raises instead of returning
+LB-05942  high      miscompile       X   X   X   X   X  ok  ok  ok  Inclusive slices compute hi + 1 in the index type
+LB-05944  medium    miscompile       X   X   X   X   X  ok  ok  ok  `.len` on an indexed fixed array skips the bounds check
+LB-06730  high      miscompile       X   X   X   X   X   X   X  ok  Uppercase field shorthand in a pattern compares with a constant
+LB-06929  high      miscompile       X   X   X   X   X   X   X   X  A write through a second name of a value is lost
+LB-07225  medium    regression       -   -   -   -   X   X   X  ok  A match on an indexed view inside a loop is refused
+LB-07622  critical  data-loss        X   X   X   X   X   X   X  ok  sql.migrate deletes child rows in a SQLite table rebuild
+LB-08021  medium    regression       -   -   -   -   -   X  ok  ok  A `?` temporary in a loop is refused when the callee stores it twice
+LB-08305  medium    regression       -   -   -   -   -   X   X  ok  A closure called twice in the block of an @inline helper is refused
+LB-08418  medium    regression       -   -   -   -   -   X   X   X  Reading a field of `option ?? Default {}` is refused
+LB-09078  high      miscompile       X   X   X   X   X   X   X   X  A closure passed to an @inline function can fail through a callback that cannot
+LB-09133  medium    regression       -   -   -   -   -   X   X  ok  A moved Vec edited through a helper and reassigned is refused
+LB-09449  medium    miscompile       X   X   X   X   X   X   X   X  `assert!(x)` checks the opposite of x
+LB-09972  medium    sim              X   X   X   X   X   X   X   X  SimNet recv on a blocking socket fails instead of waiting
+LB-09973  medium    sim              X   X   X   X   X   X   X   X  A healed SimNet partition leaves a hole in a TCP stream
+LB-09975  medium    sim              X   X   X   X   X   X   X   X  SimNet refuses recv on a bound UDP socket
+LB-10058  medium    sim              X   X   X   X   X   X   X   X  SimFs runs out of staging file names after 64 crashes
+LB-10059  low       sim              X   X   X   X   X   X   X   X  MemFs and SimFs report Invalid where the host reports EBADF
+LB-10790  medium    sim              X   X   X   X   X   X   X   X  SimFs never loses an unsynced copy_file
+LB-11251  medium    regression       ?   ?   ?   ?   ?   -   -   X  A recursive call is refused when another branch inserts into a Vec
+LB-11252  medium    regression       -   -   -   -   -   -   -   X  Moving a generic value made by a call into a callback is refused
 
 Columns are Blood 0.0.x. X affected, ok fixed, - not affected yet, ? not measurable
 ```
 
+LB-11251 has no result before 0.0.24. Its repro needs a recursive generic type, and those did not build until then ([#700](https://github.com/anomalyco/blood/issues/700)).
+
+LB-05652 counts as fixed because 0.0.26 refuses the program instead of compiling it to the wrong thing. The issue is still open, since upstream wants the program to be accepted.
+
 What this doesn't cover:
 
 - **Other platforms.** macOS, Windows, arm64 and wasm32 were not run. Several upstream miscompiles exist only there and are not in the database.
-- **Release builds.** Repros run with plain `blood test`, which builds with `-O0`. The one exception is LB-05243, a program built with `blood build`. A single run with `--release` on 0.0.25 gave the same results, but the matrix doesn't record it.
+- **Release builds.** Repros run with plain `blood test`, which builds with `-O0`. The one exception is LB-05243, a program built with `blood build`. A single run of the first 27 advisories with `--release` on 0.0.25 gave the same results, but the matrix doesn't record it.
 - **All bugs.** This is a selection of upstream issues that could be reduced to one file. A release with no advisories would not be a release with no bugs.
-- **Upstream state.** Whether an issue is open or closed was copied on 2026-12-28. "Closed upstream, not fixed in a measured release" means the fix is on Blood's `dev` branch and no release has it yet.
+- **Upstream state.** Whether an issue is open or closed was copied on 2026-12-29. "Closed upstream, not fixed in a measured release" means the fix is on Blood's `dev` branch and no release has it yet.
 
-An issue that doesn't reproduce is left out. #5454 (`copy_file` on `/proc` writes an empty file) was tried and passed on all seven releases on this machine's kernel, so it isn't listed. Issues left out this way are in [`advisories/triaged.json`](advisories/triaged.json).
+An issue that doesn't reproduce is left out. #5454 (`copy_file` on `/proc` writes an empty file) was tried and passed on all seven releases up to 0.0.25 on this machine's kernel, so it isn't listed. Issues left out this way are in [`advisories/triaged.json`](advisories/triaged.json).
 
 Severity is a judgement made here, not upstream's label. Critical and high are silent wrong results and lost data, by how ordinary the code is that triggers them. A missing check, valid code the compiler refuses, and simulator behaviour that differs from the real system are medium or low.
 
@@ -166,8 +173,8 @@ Then run `lookback verify --only LB-... --update` with each release and check in
 `scripts/triage.py` helps to keep the database current. It reads GitHub and never writes to it. The token comes from `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth token`. It also works without one, at GitHub's lower rate limit.
 
 ```sh
-scripts/triage.py scan --since 2026-12-28    # new upstream issues that could become advisories
-scripts/triage.py scaffold 9449 --dry-run    # draft one, --blood PATH also runs it
+scripts/triage.py scan --since 2026-12-29    # new upstream issues that could become advisories
+scripts/triage.py scaffold ISSUE --dry-run   # draft one, --blood PATH also runs it
 scripts/triage.py ignore 5454 "why"          # leave an issue out of scan from now on
 scripts/triage.py sync                       # upstream_state and fix_pr that changed, --write updates them
 scripts/triage.py releases                   # releases that are not in the matrix

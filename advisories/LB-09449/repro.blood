@@ -1,0 +1,18 @@
+namespace repro
+
+fn half_plain(n: u64) -> u64 {
+    assert n % 2 == 0
+    n / 2
+}
+
+fn half(n: u64) -> u64 {
+    assert!(n % 2 == 0)
+    n / 2
+}
+
+test "control: assert accepts an even number" { assert half_plain(4) == 2 }
+
+// Read as `assert !(n % 2 == 0)`: 4 traps and 3 goes through.
+test "bug: assert! accepts an even number" { assert half(4) == 2 }
+
+test "trap assertion_failed: assert! stops an odd number" { let _ = half(3) }

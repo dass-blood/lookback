@@ -764,6 +764,40 @@
         "status": "fixed"
       }
     },
+    "LB-09449": {
+      "0.0.19": {
+        "evidence": "trap, assertion_failed",
+        "status": "affected"
+      },
+      "0.0.20": {
+        "evidence": "trap, assertion_failed",
+        "status": "affected"
+      },
+      "0.0.21": {
+        "evidence": "trap, assertion_failed",
+        "status": "affected"
+      },
+      "0.0.22": {
+        "evidence": "trap, assertion_failed",
+        "status": "affected"
+      },
+      "0.0.23": {
+        "evidence": "trap, assertion_failed",
+        "status": "affected"
+      },
+      "0.0.24": {
+        "evidence": "trap, assertion_failed",
+        "status": "affected"
+      },
+      "0.0.25": {
+        "evidence": "trap, assertion_failed",
+        "status": "affected"
+      },
+      "0.0.26": {
+        "evidence": "trap, assertion_failed",
+        "status": "affected"
+      }
+    },
     "LB-09972": {
       "0.0.19": {
         "evidence": "repro.blood:26 assert failed, 0 != 4",
@@ -965,6 +999,74 @@
       },
       "0.0.26": {
         "evidence": "repro.blood:24 assert failed, 0 <= 0",
+        "status": "affected"
+      }
+    },
+    "LB-11251": {
+      "0.0.19": {
+        "evidence": "control refused, link",
+        "status": "untestable"
+      },
+      "0.0.20": {
+        "evidence": "control refused, link",
+        "status": "untestable"
+      },
+      "0.0.21": {
+        "evidence": "control refused, link",
+        "status": "untestable"
+      },
+      "0.0.22": {
+        "evidence": "control refused, link",
+        "status": "untestable"
+      },
+      "0.0.23": {
+        "evidence": "control refused, link",
+        "status": "untestable"
+      },
+      "0.0.24": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.25": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.26": {
+        "evidence": "refused, live_view",
+        "status": "affected"
+      }
+    },
+    "LB-11252": {
+      "0.0.19": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.20": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.21": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.22": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.23": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.24": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.25": {
+        "evidence": "tests pass",
+        "status": "unaffected"
+      },
+      "0.0.26": {
+        "evidence": "refused, cannot_mutate_immutable_borrow",
         "status": "affected"
       }
     }
