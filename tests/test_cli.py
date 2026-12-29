@@ -245,7 +245,8 @@ class Entrypoints(TempCase):
                  "LOOKBACK_HITS_ONLY": "false", "LOOKBACK_IGNORE": "", **inputs}
         for name in given:
             self.assertIn(name + ":", text)
-        env = {**os.environ, "GITHUB_ACTION_PATH": str(REPO), **given}
+        env = {**os.environ, "GITHUB_ACTION_PATH": str(REPO), **given,
+               "GITHUB_OUTPUT": str(self.dir / "outputs"), "GITHUB_STEP_SUMMARY": str(self.dir / "summary")}
         return subprocess.run([find_bash(), "-e", "-c", shell], env=env, capture_output=True, text=True)
 
     def test_action(self):
@@ -257,6 +258,32 @@ class Entrypoints(TempCase):
         self.assertEqual(
             self.run_action(LOOKBACK_FAIL_ON="critical",
                             LOOKBACK_IGNORE="LB-00917 LB-05452").returncode, 0)
+
+    def test_action_outputs_and_summary(self):
+        project = self.dir / "directory with spaces"
+        shutil.copytree(REPO / "tests/fixtures/project", project)
+        done = self.run_action(LOOKBACK_PATH=str(project), LOOKBACK_FAIL_ON="critical", LOOKBACK_HITS_ONLY="true")
+        self.assertEqual(done.returncode, 1, done.stderr)
+        outputs = dict(line.split("=", 1) for line in (self.dir / "outputs").read_text().splitlines())
+        self.assertEqual(outputs["version"], "0.0.25")
+        self.assertEqual(outputs["measured"], "true")
+        self.assertGreater(int(outputs["advisory-count"]), 0)
+        self.assertEqual(outputs["match-count"], "1")
+        self.assertEqual(json.loads(outputs["failing-ids"]), ["LB-00917"])
+        self.assertIn("**Threshold reached:** LB-00917", (self.dir / "summary").read_text(encoding="utf-8"))
+
+    def test_action_rejects_bad_inputs(self):
+        self.write("package.blood", 'Package { name: "app", toolchain: "0.0.25" }')
+        for args in ({"LOOKBACK_HITS_ONLY": "yes"}, {"LOOKBACK_IGNORE": "--help"},
+                     {"LOOKBACK_FAIL_ON": "severe"}, {"LOOKBACK_PATH": "--help"}):
+            with self.subTest(args=args):
+                self.assertEqual(self.run_action(**args).returncode, 2)
+        self.assertFalse((self.dir / "outputs").exists())
+
+    def test_action_unmeasured_release(self):
+        self.assertEqual(self.run_action(LOOKBACK_VERSION="0.0.99").returncode, 0)
+        self.assertIn("measured=false", (self.dir / "outputs").read_text().splitlines())
+        self.assertIn("no measurements", (self.dir / "summary").read_text(encoding="utf-8"))
 
     def test_json_is_valid_for_every_release(self):
         for version in db.Matrix.load().releases:

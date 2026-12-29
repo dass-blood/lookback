@@ -35,6 +35,50 @@ Still affected: 14
   ...
 ```
 
+## GitHub Action
+
+Check the Blood version pinned in your project on every pull request. The action uses the database bundled with the tag and needs only Bash and Python 3.11+. It does not install Blood, run project code or require a token.
+
+Save this as `.github/workflows/lookback.yml` to report advisories in the job summary.
+
+```yaml
+name: Blood advisory report
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  lookback:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dass-blood/lookback@v0.1.0
+        id: blood
+```
+
+| Input | Default | What it does |
+| --- | --- | --- |
+| `path` | `.` | Check a project directory or source file. |
+| `version` | project pin | Override the compiler version, for example `0.0.26`. |
+| `fail-on` | report only | Fail at or above `low`, `medium`, `high` or `critical`. |
+| `hits-only` | `false` | Limit threshold failures to advisories with source hints. |
+| `ignore` | empty | Omit reviewed IDs separated by whitespace. |
+
+To fail on high and critical source matches, replace the last step with this one.
+
+```yaml
+      - uses: dass-blood/lookback@v0.1.0
+        id: blood
+        with:
+          fail-on: high
+          hits-only: true
+```
+
+Source patterns can miss bugs. With a threshold, an unmeasured compiler or applicable locked package fails the check. Report-only mode warns about missing measurements. Update the action pin to pick up new advisories.
+
+Use `${{ steps.blood.outputs.version }}` in later steps. The other outputs are `measured` (true or false for the compiler), `advisory-count`, `match-count` (advisories with source hints) and `failing-ids` (a JSON array). See the [action reference](https://dass-blood.github.io/lookback/reference/action/).
+
 ## Install
 
 With Python 3.11 or newer. There are no other dependencies.
@@ -113,18 +157,6 @@ lookback verify --blood ./new/blood --update
 ```
 
 Runs every repro and compares the result with the matrix. It exits 1 if they differ. `--update` writes the results, which is how a new release is added. It refuses to mix platforms, so the matrix here only takes results from Linux x86_64. One release takes about 15 seconds on a 12-thread desktop once Blood's packages are in its cache. `--offline` skips the two repros that download packages.
-
-## GitHub Action
-
-```yaml
-- uses: actions/checkout@v7
-- uses: dass-blood/lookback@main
-  with:
-    fail-on: high
-    hits-only: true
-```
-
-Inputs: `path`, `version`, `fail-on`, `hits-only`, `ignore` (IDs separated by spaces). Without `fail-on` it only reports.
 
 ## What was measured
 

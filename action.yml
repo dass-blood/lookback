@@ -1,28 +1,49 @@
-name: lookback
-description: Checks the Blood release a repository pins against measured compiler and library bugs.
+name: Lookback for Blood
+description: Check a pinned Blood compiler against measured bugs and flag matching source patterns on pull requests.
 author: Jacer Omri
+branding:
+  icon: search
+  color: yellow
 
 inputs:
   path:
-    description: Project folder.
+    description: Project folder or source file relative to the checkout.
     default: "."
   version:
-    description: Blood release to check instead of the pinned one, as X.Y.Z.
+    description: Blood version to check instead of the project pin, as X.Y.Z.
     default: ""
   fail-on:
-    description: Fail on advisories of this severity or worse (low, medium, high, critical). Empty only reports.
+    description: Fail on advisories at this severity or higher (low, medium, high, critical). Empty only reports.
     default: ""
   hits-only:
     description: With fail-on, count only advisories whose source pattern matches.
     default: "false"
   ignore:
-    description: Advisory IDs to leave out, separated by spaces.
+    description: Advisory IDs to leave out, separated by whitespace.
     default: ""
+
+outputs:
+  version:
+    description: Blood version checked.
+    value: ${{ steps.check.outputs.version }}
+  measured:
+    description: Whether the compiler release has measurements in this database.
+    value: ${{ steps.check.outputs.measured }}
+  advisory-count:
+    description: Number of applicable advisories after exclusions.
+    value: ${{ steps.check.outputs.advisory-count }}
+  match-count:
+    description: Number of advisories with at least one source hint.
+    value: ${{ steps.check.outputs.match-count }}
+  failing-ids:
+    description: JSON array of advisory IDs that reached the configured threshold.
+    value: ${{ steps.check.outputs.failing-ids }}
 
 runs:
   using: composite
   steps:
-    - name: lookback check
+    - name: Check Blood advisories
+      id: check
       shell: bash
       env:
         LOOKBACK_PATH: ${{ inputs.path }}
@@ -31,9 +52,4 @@ runs:
         LOOKBACK_HITS_ONLY: ${{ inputs.hits-only }}
         LOOKBACK_IGNORE: ${{ inputs.ignore }}
       run: |
-        args=(check "$LOOKBACK_PATH")
-        if [ -n "$LOOKBACK_VERSION" ]; then args+=(--version "$LOOKBACK_VERSION"); fi
-        if [ -n "$LOOKBACK_FAIL_ON" ]; then args+=(--fail-on "$LOOKBACK_FAIL_ON"); fi
-        if [ "$LOOKBACK_HITS_ONLY" = "true" ]; then args+=(--hits-only); fi
-        for id in $LOOKBACK_IGNORE; do args+=(--ignore "$id"); done
-        python3 "$GITHUB_ACTION_PATH/bin/lookback" "${args[@]}"
+        python3 -I -X utf8 "$GITHUB_ACTION_PATH/scripts/action.py"

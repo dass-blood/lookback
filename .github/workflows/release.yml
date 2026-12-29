@@ -35,6 +35,21 @@ jobs:
             echo "::error::the tag is $GITHUB_REF_NAME, but this is $version"
             exit 1
           fi
+      - name: Check the action against a consumer project
+        id: consumer
+        uses: ./
+        with:
+          path: tests/fixtures/project
+          fail-on: critical
+          hits-only: true
+          ignore: LB-00917
+      - name: Verify the consumer result
+        env:
+          VERSION: ${{ steps.consumer.outputs.version }}
+          FAILING: ${{ steps.consumer.outputs.failing-ids }}
+        run: |
+          test "$VERSION" = 0.0.25
+          test "$FAILING" = '[]'
       - run: python -m unittest
       - name: Build
         run: |

@@ -13,15 +13,15 @@ All inputs are optional strings.
 | `path` | `.` | Existing project path passed to `check`. Relative paths start in the runner's working directory. |
 | `version` | empty | Blood version override in `X.Y.Z` form. Otherwise discover the project pin. |
 | `fail-on` | empty | Report only unless set to `low`, `medium`, `high` or `critical`. Includes higher severities. |
-| `hits-only` | `false` | The exact string `true` adds `--hits-only`. Only affects the threshold. |
-| `ignore` | empty | Space-separated IDs. Each becomes a separate `--ignore`. |
+| `hits-only` | `false` | The value `true` adds `--hits-only`. Only affects the threshold. |
+| `ignore` | empty | Whitespace-separated IDs. Each becomes a separate `--ignore`. |
 
 ## Example step
 
 This is the passing exception case for the [repository fixture](https://github.com/dass-blood/lookback/blob/main/.github/workflows/ci.yml). It assumes Lookback itself was checked out. Change the path for another repository and review each exception.
 
 ```yaml
-- uses: dass-blood/lookback@main
+- uses: dass-blood/lookback@v0.1.0
   with:
     path: tests/fixtures/project
     fail-on: critical
@@ -31,7 +31,17 @@ This is the passing exception case for the [repository fixture](https://github.c
 
 ## Outputs and failures
 
-The action declares **no outputs**. It prints the CLI report in the step log and returns the command's status. Exit 0 passes. Exit 1 signals a threshold match. Exit 2 signals an error such as a missing path, invalid ID or unmeasured release with a threshold. GitHub marks both nonzero results as failures by default.
+The action writes a job summary and prints source hints and workarounds in the step log. Set `id: blood` on the step to read outputs such as `steps.blood.outputs.version`.
+
+| Output | Meaning |
+| --- | --- |
+| `version` | Blood release checked, without the v prefix. |
+| `measured` | `true` if the database covers this compiler version. |
+| `advisory-count` | Applicable advisories after exclusions. |
+| `match-count` | Advisories with at least one source hint. |
+| `failing-ids` | JSON array of IDs that reached the threshold. |
+
+A threshold failure still writes the outputs. Invalid inputs fail before results are available. Exit 0 passes. Exit 1 signals a threshold match. Exit 2 signals an error such as a missing path, invalid ID or unmeasured release with a threshold. GitHub marks both nonzero results as failures by default.
 
 For structured data, invoke <a href={import.meta.env.BASE_URL + 'reference/cli/#check'}>check with JSON</a> directly. The composite action exposes neither `--json` nor `--max-hints`.
 

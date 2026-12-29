@@ -68,9 +68,21 @@ jobs:
 
       # The fixture pins 0.0.25 and has code that looks like LB-00917.
       - name: Action, report only
+        id: report
         uses: ./
         with:
           path: tests/fixtures/project
+      - name: Check action outputs
+        env:
+          VERSION: ${{ steps.report.outputs.version }}
+          MEASURED: ${{ steps.report.outputs.measured }}
+          MATCHES: ${{ steps.report.outputs.match-count }}
+          FAILING: ${{ steps.report.outputs.failing-ids }}
+        run: |
+          test "$VERSION" = 0.0.25
+          test "$MEASURED" = true
+          test "$MATCHES" = 1
+          test "$FAILING" = '[]'
       - name: Action, has to fail
         id: failing
         continue-on-error: true
