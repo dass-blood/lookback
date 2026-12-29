@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Runs on main don't cancel each other, a new push to a pull request does.
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint and database
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Ruff
+        run: |
+          pip install --disable-pip-version-check ruff==0.17.8
+          ruff check --output-format github .
+      - name: Advisories, matrix and patterns
+        run: python -m unittest -v tests.test_database tests.test_detect
+
+  test:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - macos-15-intel
+          - macos-latest
+          - windows-latest
+          - windows-11-arm
+        python: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest -v
+
+  action:
+    name: Action and wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # The fixture pins 0.0.25 and has code that looks like LB-00917.
+      - name: Action, report only
+        uses: ./
+        with:
+          path: tests/fixtures/project
+      - name: Action, has to fail
+        id: failing
+        continue-on-error: true
+        uses: ./
+        with:
+          path: tests/fixtures/project
+          fail-on: critical
+          hits-only: true
+      - name: Action, passes when the hit is ignored
+        uses: ./
+        with:
+          path: tests/fixtures/project
+          fail-on: critical
+          hits-only: true
+          ignore: LB-00917
+      - name: Action, version instead of the pin
+        uses: ./
+        with:
+          path: tests/fixtures/project
+          version: 0.0.24
+      - name: Check that the second one failed
+        env:
+          OUTCOME: ${{ steps.failing.outcome }}
+        run: test "$OUTCOME" = failure
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Build the wheel and the sdist
+        run: |
+          pip install --disable-pip-version-check build==1.6.1
+          python -m build
+      - name: Install each in a fresh environment and run it elsewhere
+        run: |
+          for package in "$PWD"/dist/*.whl "$PWD"/dist/*.tar.gz; do
+            env=$(mktemp -d)
+            python -m venv "$env"
+            "$env/bin/pip" install --disable-pip-version-check "$package"
+            cd "$(mktemp -d)"
+            "$env/bin/lookback" --version
+            "$env/bin/lookback" list
+            "$env/bin/lookback" check --version 0.0.25
+            "$env/bin/lookback" diff 0.0.23 0.0.24
+            cd "$GITHUB_WORKSPACE"
+          done
+
+  repros:
+    name: Repros on the newest measured release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Download Blood
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(bin/lookback list --json | jq -r '.releases[-1]')
+          .github/fetch-blood.sh "$version" "$RUNNER_TEMP/blood"
+      - run: bin/lookback verify --blood "$RUNNER_TEMP/blood/blood"

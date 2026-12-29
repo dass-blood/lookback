@@ -1,0 +1,115 @@
+name: Release
+
+# A v* tag builds, tests and publishes. Started by hand on a branch it does the
+# same without publishing.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Wheel and sdist
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Compare the tag with __version__
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(bin/lookback --version)
+          if [ "$GITHUB_REF_NAME" != "v${version#lookback }" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME, but this is $version"
+            exit 1
+          fi
+      - run: python -m unittest
+      - name: Build
+        run: |
+          pip install --disable-pip-version-check build==1.6.1
+          python -m build
+      - name: Install the wheel and run it elsewhere
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check dist/*.whl
+          cd "$RUNNER_TEMP"
+          venv/bin/lookback check --version 0.0.25
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: dist/*
+          if-no-files-found: error
+
+  archive:
+    name: Archive (${{ matrix.target }})
+    needs: package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x86_64, os: ubuntu-latest }
+          - { target: linux-arm64, os: ubuntu-24.04-arm }
+          - { target: macos-x86_64, os: macos-15-intel }
+          - { target: macos-arm64, os: macos-latest }
+          - { target: windows-x86_64, os: windows-latest }
+          - { target: windows-arm64, os: windows-11-arm }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Build
+        run: |
+          pip install --disable-pip-version-check uv==0.14.0
+          python scripts/bundle.py build "$TARGET"
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Test
+        run: python scripts/bundle.py test dist/lookback-*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: archive-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [package, archive]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS.txt"
+          mv "$RUNNER_TEMP/SHA256SUMS.txt" .
+          cat SHA256SUMS.txt
+          test "$(wc -l < SHA256SUMS.txt)" -eq 8
+      - name: Publish
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

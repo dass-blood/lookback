@@ -1,0 +1,99 @@
+name: Verify releases
+
+# Runs every repro on the official binaries and compares the result with the
+# matrix. It never commits. For a release that isn't in the matrix yet, the
+# updated matrix.json is attached to the run.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Blood release, as X.Y.Z. Empty for all measured releases and new ones.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-releases
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Choose releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      versions: ${{ steps.plan.outputs.versions }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          version=${VERSION#v}
+          if [ -n "$version" ]; then
+            if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::not a release version: $version"
+              exit 1
+            fi
+            versions=$(jq -nc --arg v "$version" '[$v]')
+          else
+            versions=$(scripts/triage.py releases --json |
+              jq -c '.measured + [.pending[] | select(.asset and (.measured | not)) | .version]')
+          fi
+          echo "versions=$versions" | tee -a "$GITHUB_OUTPUT"
+
+  verify:
+    name: Blood ${{ matrix.version }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        version: ${{ fromJSON(needs.plan.outputs.versions) }}
+    env:
+      VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Download Blood
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/fetch-blood.sh "$VERSION" "$RUNNER_TEMP/blood"
+      - name: Run the repros
+        id: verify
+        run: |
+          args=(verify --blood "$RUNNER_TEMP/blood/blood")
+          if ! bin/lookback list --json | jq -e --arg v "$VERSION" '.releases | index($v)' > /dev/null; then
+            cp advisories/matrix.json "$RUNNER_TEMP/matrix.json"
+            args+=(--matrix "$RUNNER_TEMP/matrix.json" --update)
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+          code=0
+          bin/lookback "${args[@]}" > result.txt || code=$?
+          cat result.txt
+          {
+            echo "### Blood $VERSION"
+            echo '```'
+            cat result.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: Attach the updated matrix
+        if: steps.verify.outputs.new == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: matrix-${{ matrix.version }}
+          path: ${{ runner.temp }}/matrix.json

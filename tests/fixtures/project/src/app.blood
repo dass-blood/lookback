@@ -1,0 +1,4 @@
+namespace app
+
+// Looks like LB-00917. CI runs the GitHub Action on this folder.
+fn total(v: Vec<u64>) -> u64 { add(v, grow(mut v)) }
