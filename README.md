@@ -7,7 +7,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
 [![Blood 0.0.19-0.0.26](https://img.shields.io/badge/blood-0.0.19--0.0.26-555)](#what-was-measured)
 
-# lookback
+# <img src="assets/icon.png" width="36" height="36" align="absmiddle" alt=""> lookback
 
 Known bugs in [Blood](https://github.com/anomalyco/blood) releases, each with a small program that shows it, and a CLI that tells you which ones apply to the release you pin.
 
