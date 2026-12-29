@@ -5,9 +5,9 @@ severity = "high"
 issue = 5652
 upstream_state = "open"
 detector = true
-summary = "In a closure whose return type is inferred, `o?` raises the error out of the closure instead of returning `.Err` from it. Adding a type to the `let` that takes the result changes what the program does."
-workaround = "Write the type on the `let` that receives the result."
+summary = "In a closure whose return type is inferred, `o?` raises the error out of the closure instead of returning `.Err` from it. Adding the type changes what the program does. 0.0.26 refuses such a closure and asks for the return type, also when the `let` that takes the result has one."
+workaround = "Write the return type on the closure: `|o: Result<T, E>| -> Result<T, E> { .. }`."
 
 [repro]
-fixed_refusals = []
+fixed_refusals = ["type_mismatch"]
 affected_refusals = []

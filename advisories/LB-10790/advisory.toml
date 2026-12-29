@@ -3,7 +3,8 @@ title = "SimFs never loses an unsynced copy_file"
 class = "sim"
 severity = "medium"
 issue = 10790
-upstream_state = "open"
+upstream_state = "closed"
+fix_pr = 11084
 summary = "A file made with `Fs.copy_file` survives every simulated power cut although the real call does not sync. A crash test passes for code that forgot the sync."
 workaround = "Copy with `open`, `write_all` and `sync` in code under crash test."
 

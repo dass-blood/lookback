@@ -3,7 +3,7 @@ title = "A match on an indexed view inside a loop is refused"
 class = "regression"
 severity = "medium"
 issue = 7225
-upstream_state = "open"
+upstream_state = "closed"
 summary = "Matching on `m[0]` where the element holds a view is refused with `view_escapes` inside a loop, although nothing borrowed leaves the match."
 workaround = "Move the loop body into its own function."
 

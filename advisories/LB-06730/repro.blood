@@ -6,18 +6,20 @@ struct Point { X: u64, Y: u64 }
 
 fn spelled_out(p: Point) -> u64 {
     match p {
-        Point { X: x, Y: y } => x + y,
-    }
-}
-
-fn shorthand(p: Point) -> u64 {
-    match p {
-        Point { X, Y: y } => X + y,
+        Point { X: x, Y: 5 } => x,
         _ => 999,
     }
 }
 
-test "control: a named binding takes the field" { assert spelled_out(Point { X: 42, Y: 5 }) == 47 }
+// `Y: 5` keeps the last arm reachable when the shorthand binds.
+fn shorthand(p: Point) -> u64 {
+    match p {
+        Point { X, Y: 5 } => X,
+        _ => 999,
+    }
+}
+
+test "control: a named binding takes the field" { assert spelled_out(Point { X: 42, Y: 5 }) == 42 }
 
 // The shorthand compares p.X with the constant X instead of binding it.
-test "bug: the shorthand binds the field" { assert shorthand(Point { X: 42, Y: 5 }) == 47 }
+test "bug: the shorthand binds the field" { assert shorthand(Point { X: 42, Y: 5 }) == 42 }

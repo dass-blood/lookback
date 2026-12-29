@@ -10,11 +10,11 @@ fn maybe_fail(boom: bool) -> u64 fails { Rejected } {
 fn forward<T, U>(x: T, f: (T) -> U fails E) -> U fails E { f(x)? }
 
 fn annotated(x: Result<u64, Rejected>) -> u64 fails { Rejected } {
-    let r: Result<u64, Rejected> = forward(x) { o =>
+    let r = forward(x, |o: Result<u64, Rejected>| -> Result<u64, Rejected> {
         let _ = maybe_fail(false)?
         let v = o?
         Result<u64, Rejected>.Ok(v + 1)
-    }?
+    })?
     match r { .Ok(n) => n, .Err(_) => 999 }
 }
 
@@ -27,7 +27,7 @@ fn inferred(x: Result<u64, Rejected>) -> u64 fails { Rejected } {
     match r { .Ok(n) => n, .Err(_) => 999 }
 }
 
-test "control: with a type on the let, ? returns Err from the closure" {
+test "control: with a return type on the closure, ? returns Err from it" {
     let raised = false
     let got: u64 = try { annotated(.Err(Rejected { code: 7 }))? } catch { Rejected { .. } => { raised = true; 0 } }
     assert !raised

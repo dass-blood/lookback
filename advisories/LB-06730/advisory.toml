@@ -10,5 +10,5 @@ summary = "`Point { X, .. }` in a `match` arm tests `p.X == X` when a `const X` 
 workaround = "Name the binding: `Point { X: x, .. }`."
 
 [repro]
-fixed_refusals = ["unsupported_pattern"]
+fixed_refusals = []
 affected_refusals = []
