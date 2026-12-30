@@ -16,7 +16,9 @@ Lookback separates read-only queries from running Blood. The [launcher](https://
 
 ## Run evidence checks
 
-[verify.py](https://github.com/dass-blood/lookback/blob/main/lookback/verify.py) identifies each compiler, hashes the binary and schedules repros in a thread pool. Each run gets a temporary package. The runner sets `BLOOD_TOOLCHAIN=local` and `BLOOD_NO_VERDICT_CACHE=1` and removes `BLOOD_STD_STORE` and `BLOOD_DB` from the child environment. Every repro package has the same name, so they cannot share a store. A subprocess has a 180-second timeout.
+[verify.py](https://github.com/dass-blood/lookback/blob/main/lookback/verify.py) identifies each compiler, hashes the binary and schedules repros in a thread pool. Each run gets a temporary package. The child environment has only the variables on a list in that file, such as `PATH`, `HOME`, certificate and proxy settings and the variables that locate a C compiler. Tokens never get there, and neither does a proxy URL with a password. The runner adds `BLOOD_TOOLCHAIN=local` and `BLOOD_NO_VERDICT_CACHE=1`. `BLOOD_STD_STORE` and `BLOOD_DB` stay out because every repro package has the same name, so they cannot share a store. A subprocess has a 180-second timeout. Then it is killed with everything it started.
+
+The JSON report of `blood test` has to have the expected fields, and at least one control has to run and pass. Otherwise the result is `untestable`.
 
 The CLI compares outcomes to the matrix. Only `verify --update` writes measurements. [triage.py](https://github.com/dass-blood/lookback/blob/main/lookback/triage.py) handles issue review and release discovery separately.
 

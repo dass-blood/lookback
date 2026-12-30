@@ -9,11 +9,19 @@ Known bugs in Blood releases, each with a repro that was run on every release, a
 
 ## Install
 
-`lookback` is not on PyPI (the package named `lookback` on PyPI is unrelated). Run or install from GitHub:
+The PyPI package is `blood-lookback` (the one named `lookback` is unrelated). The command is `lookback`.
 
 ```sh
-uvx --from git+https://github.com/dass-blood/lookback lookback check
-pip install git+https://github.com/dass-blood/lookback
+uvx --from blood-lookback lookback check     # run once
+pip install blood-lookback
+brew install dass-blood/tap/lookback         # macOS and Linux, brings its own Python
+```
+
+On Windows with Scoop:
+
+```powershell
+scoop bucket add dass-blood https://github.com/dass-blood/scoop-bucket
+scoop install lookback
 ```
 
 Or run `bin/lookback` from a git clone, or unpack a self-contained release archive from `https://github.com/dass-blood/lookback/releases`.
@@ -30,17 +38,17 @@ lookback list --class miscompile             # full measured matrix (miscompile 
 
 ### Interpreting `check` output
 
-Exit codes: `0` when `--fail-on` is not set or nothing matched the threshold, `1` when `--fail-on` matched, `2` on error (missing pin without `--version`, unknown `--ignore` ID, or an unmeasured compiler or relevant locked package when `--fail-on` is set).
+Exit codes: `0` when `--fail-on` is not set or nothing matched the threshold, `1` when `--fail-on` matched, `2` on error (missing pin without `--version`, unknown `--ignore` ID, or, when `--fail-on` is set, a missing measurement for the compiler, a relevant locked package or an advisory that applies).
 
-Report-only exit `0` does **not** mean the project is clean. Always inspect `measured`, `unmeasured_packages` and the advisory rows:
+Report-only exit `0` does **not** mean the project is clean. Always inspect `measured`, `missing`, `unmeasured_packages`, `unresolved_packages` and the advisory rows:
 
 ```sh
-jq '{version, measured, unmeasured_packages}' lb.json
+jq '{version, measured, missing, unmeasured_packages, unresolved_packages}' lb.json
 jq '.advisories[] | select((.hints | length > 0) or ((.severity | IN("critical", "high")) and (.has_detector | not)))
     | {id, severity, summary, workaround, fixed_in, hints}' lb.json
 ```
 
-1. If `measured` is `false`, the database has no measurements for that release (so `advisories` is empty, not clean).
+1. If `measured` is `false`, the database has no measurements for that release, so `advisories` has at most bugs of locked packages and an empty list is not clean. `missing` lists advisories without a result on their release, and `unresolved_packages` the packages locked to a branch or commit.
 2. For each advisory with `hints`, inspect the cited file and line to confirm it matches `summary` (hints are token-level heuristics, not type-checked proofs).
 3. For critical or high advisories with `has_detector: false`, check the codebase manually against `summary` (only a subset of advisories have detectors; package bugs such as `LB-07622` do not).
 4. Apply the listed `workaround`, or run `lookback diff OLD NEW` and read the `Introduced` section before upgrading.
@@ -56,7 +64,7 @@ Every measured release currently has at least one critical advisory, so bare `--
 - uses: actions/checkout@v7
   with:
     persist-credentials: false
-- uses: dass-blood/lookback@v0.1.0
+- uses: dass-blood/lookback@v0.1.1
   id: blood
   with:
     fail-on: high

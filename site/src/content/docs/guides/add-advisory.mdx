@@ -12,7 +12,7 @@ Pad the issue number to five digits after `LB-`. Issue 917 already lives in [adv
 scripts/triage.py scaffold 917 --dry-run
 ```
 
-For a **new** issue replace 917 with its number and drop `--dry-run`. The draft copies the first Blood snippet. Read the code before running it and replace each `TODO`. Check the class, severity and summary.
+For a **new** issue replace 917 with its number and drop `--dry-run`. The draft copies the first Blood snippet. A dry run never runs anything. Read the code before running it and replace each `TODO`. Check the class, severity and summary.
 
 ## 2. Describe the failure
 
@@ -20,7 +20,7 @@ Fill in `advisory.toml` using the <a href={import.meta.env.BASE_URL + 'concepts/
 
 ## 3. Reduce the repro
 
-Keep `repro.blood` to one file. Start with `namespace repro`. Pair a passing `control: ` case with a `bug: ` test of correct behavior. If a bounds check should trap, use `trap CODE: ` with the actual trap name. Record only diagnostics you understand in the refusal lists. Package repros need `package.blood`, the `package` field and `network = true` under `[repro]`.
+Keep `repro.blood` to one file. Start with `namespace repro`. Pair a passing `control: ` case with a `bug: ` test of correct behavior. If a bounds check should trap, use `trap CODE: ` with the actual trap name. Record only diagnostics you understand in the refusal lists. Package repros need `package.blood`, the `package` field and `network = true` under `[repro]`. If a release changed the manifest format, add a `package-X.Y.Z.blood` that replaces `package.blood` from X.Y.Z on.
 
 ## 4. Measure it
 

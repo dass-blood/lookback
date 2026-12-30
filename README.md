@@ -37,7 +37,7 @@ Still affected: 14
 
 ## GitHub Action
 
-Check the Blood version pinned in your project on every pull request. The action uses the database bundled with the tag and needs only Bash and Python 3.11+. It does not install Blood, run project code or require a token.
+Check the Blood version pinned in your project on every pull request with [Lookback for Blood](https://github.com/marketplace/actions/lookback-for-blood) from the GitHub Marketplace. The action uses the database bundled with the tag and needs only Bash and Python 3.11+. It does not install Blood, run project code or require a token.
 
 Save this as `.github/workflows/lookback.yml` to report advisories in the job summary.
 
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: dass-blood/lookback@v0.1.0
+      - uses: dass-blood/lookback@v0.1.1
         id: blood
 ```
 
@@ -68,14 +68,14 @@ jobs:
 To fail on high and critical source matches, replace the last step with this one.
 
 ```yaml
-      - uses: dass-blood/lookback@v0.1.0
+      - uses: dass-blood/lookback@v0.1.1
         id: blood
         with:
           fail-on: high
           hits-only: true
 ```
 
-Source patterns can miss bugs. With a threshold, an unmeasured compiler or applicable locked package fails the check. Report-only mode warns about missing measurements. Update the action pin to pick up new advisories.
+Source patterns can miss bugs. With a threshold, the check also fails if there is no measurement for the compiler, for a locked package that applies or for one of the advisories. Report-only mode warns about missing measurements. Update the action pin to pick up new advisories.
 
 Use `${{ steps.blood.outputs.version }}` in later steps. The other outputs are `measured` (true or false for the compiler), `advisory-count`, `match-count` (advisories with source hints) and `failing-ids` (a JSON array). See the [action reference](https://dass-blood.github.io/lookback/reference/action/).
 
@@ -84,11 +84,22 @@ Use `${{ steps.blood.outputs.version }}` in later steps. The other outputs are `
 With Python 3.11 or newer. There are no other dependencies.
 
 ```sh
-uvx --from git+https://github.com/dass-blood/lookback lookback list    # run it once
-pip install git+https://github.com/dass-blood/lookback                 # or install it
+pip install blood-lookback                       # install it
+uvx --from blood-lookback lookback list          # or run it once
 ```
 
-lookback is not on PyPI. The package called `lookback` there is something else.
+On PyPI it is [`blood-lookback`](https://pypi.org/project/blood-lookback/). The package called `lookback` there is something else.
+
+With Homebrew on macOS or Linux, or Scoop on Windows, no Python is needed:
+
+```sh
+brew install dass-blood/tap/lookback
+```
+
+```powershell
+scoop bucket add dass-blood https://github.com/dass-blood/scoop-bucket
+scoop install lookback
+```
 
 It also runs from a checkout, without installing anything:
 
@@ -117,7 +128,7 @@ lookback check --version 0.0.25   # no project needed
 
 The release comes from `toolchain:` in `workspace.blood` or `package.blood`. Without a pin, it comes from the release tag of Blood's own packages in `package.lock`. For each advisory that applies you get the severity, the issue, a workaround, and the release that fixes it if there is one.
 
-Bugs in packages such as `sql` or `diff` are listed only if the project uses the package, and are looked up by the release the lock file has for it.
+Bugs in packages such as `sql` or `diff` are listed only if the project uses the package, and are looked up by the release the lock file has for it. If the lock has a branch or a commit there instead of a release, `check` says so and uses the results of the compiler's release.
 
 `check` also looks for code that resembles the bug, for the advisories that have a pattern:
 
@@ -140,7 +151,7 @@ These are hints. They match tokens and know nothing about types, so they can be 
 
 Every measured release has at least one critical advisory, so plain `--fail-on critical` always fails today. In CI, use `--hits-only`, or `--ignore` what you have looked at.
 
-Exit codes: 0 fine, 1 `--fail-on` matched, 2 error. With `--fail-on`, a release that has no measurements is an error, not a pass. That goes for the locked release of `sql` or `diff` too.
+Exit codes: 0 fine, 1 `--fail-on` matched, 2 error. With `--fail-on`, a release that has no measurements is an error, not a pass. So is a release with no result for one of the advisories that apply, and a `sql` or `diff` that is locked to an unmeasured release or to no release at all.
 
 ### diff
 
@@ -158,7 +169,11 @@ lookback verify --blood ~/blood-0.0.24/blood --blood ~/blood-0.0.25/blood
 lookback verify --blood ./new/blood --update
 ```
 
-Runs every repro and compares the result with the matrix. It exits 1 if they differ. `--update` writes the results, which is how a new release is added. It refuses to mix platforms, so the matrix here only takes results from Linux x86_64. One release takes about 15 seconds on a 12-thread desktop once Blood's packages are in its cache. `--offline` skips the two repros that download packages.
+Runs every repro and compares the result with the matrix. It exits 1 if they differ. `--update` writes the results, which is how a new release is added. It refuses to mix platforms, so the matrix here only takes results from Linux x86_64. It also refuses to mix binaries: if the file is not the one a release was recorded with, the update has to cover every repro, without `--only` and `--offline`. And it records nothing if no repro gave an answer. A repro that gives no answer any more, although it did on the release before, is reported and makes the exit code 1, with `--update` too.
+
+Repros see only the environment variables that Blood needs, such as `PATH`, `HOME` and the proxy settings, and no tokens. That is not a sandbox.
+
+One release takes about 15 seconds on a 12-thread desktop once Blood's packages are in its cache. `--offline` skips the two repros that download packages.
 
 ## What was measured
 
@@ -223,7 +238,7 @@ Each one is a folder, `advisories/LB-<issue number in five digits>/`:
 
 - `advisory.toml` has the title, class, severity, summary and workaround.
 - `repro.blood` has tests for the correct behaviour. Names starting with `control: ` must pass on every release and show that the repro itself works there. If one doesn't, the result is `untestable`. Names starting with `bug: ` fail while the bug exists. `trap CODE: ` is for a trap that should happen and doesn't.
-- `package.blood` is only needed if the repro uses packages.
+- `package.blood` is only needed if the repro uses packages. If a later release needs another one, `package-X.Y.Z.blood` replaces it from X.Y.Z on.
 
 Some bugs are fixed by refusing the program, and some bugs are a wrong refusal. `fixed_refusals` and `affected_refusals` name the diagnostic codes for these. Any other refusal is `untestable`, so a syntax change in a later release doesn't pass for a fix.
 
@@ -235,7 +250,7 @@ Then run `lookback verify --only LB-... --update` with each release and check in
 
 ```sh
 scripts/triage.py scan --since 2026-12-29    # new upstream issues that could become advisories
-scripts/triage.py scaffold ISSUE --dry-run   # draft one, --blood PATH also runs it
+scripts/triage.py scaffold ISSUE --dry-run   # print a draft, without the flag it is written
 scripts/triage.py ignore 5454 "why"          # leave an issue out of scan from now on
 scripts/triage.py sync                       # upstream_state and fix_pr that changed, --write updates them
 scripts/triage.py releases                   # releases that are not in the matrix
@@ -243,9 +258,9 @@ scripts/triage.py releases --measure --update
 ```
 
 - `scan` goes by labels and titles. It lists issues with Blood code first, and those that seem limited to another platform last. `--class`, `--state` and `--limit` narrow it down.
-- `scaffold` fills in what the issue says and copies its first Blood snippet. The class, severity and summary are guesses, and what is left to write is marked `TODO`. `--blood` runs code from the issue, so read it first.
+- `scaffold` fills in what the issue says and copies its first Blood snippet. The class, severity and summary are guesses, and what is left to write is marked `TODO`. `--blood PATH` also runs the draft. That is code from the issue, so read it with `--dry-run` first, which never runs anything.
 - `sync` exits 1 if something changed and `--write` was not given.
-- `releases --measure` downloads the official `linux-x86_64` archives to a temporary folder, about 150 MB each, and runs `lookback verify` with them. After adding an advisory, `--only LB-... --measure --update` measures it on every release.
+- `releases --measure` downloads the official `linux-x86_64` archives to a temporary folder, about 150 MB each, checks them against `SHA256SUMS.txt` of the release and runs `lookback verify` with them. After adding an advisory, `--only LB-... --measure --update` measures it on every release.
 
 All of them except `scaffold` take `--json`.
 

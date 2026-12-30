@@ -25,7 +25,7 @@ Within `[repro]`, `network` and `closed_stdout` default to false. The first mark
 
 Start with `namespace repro`. Add a `control: ` test that exercises the closest working case. A failed control prevents a verdict. A `bug: ` test asserts the correct result. A `trap CODE: ` test expects the named trap. An unexpected diagnostic can make the run untestable.
 
-A package repro also needs `package.blood`. See the [diff package example](https://github.com/dass-blood/lookback/tree/main/advisories/LB-05233). The runner calls `blood pkg lock` before testing it.
+A package repro also needs `package.blood`. See the [diff package example](https://github.com/dass-blood/lookback/tree/main/advisories/LB-05233). The runner calls `blood pkg lock` before testing it. When a release needs another manifest, `package-X.Y.Z.blood` replaces it from X.Y.Z on. [LB-07622](https://github.com/dass-blood/lookback/tree/main/advisories/LB-07622) has one.
 
 ## matrix.json
 

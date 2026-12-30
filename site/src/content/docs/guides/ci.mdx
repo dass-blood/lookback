@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: dass-blood/lookback@v0.1.0
+      - uses: dass-blood/lookback@v0.1.1
 ```
 
 Read the release and its source on the first line of the step log. A report can succeed even when a release has no measurements. If the project lives below the checkout root, set `path` to that directory.
@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: dass-blood/lookback@v0.1.0
+      - uses: dass-blood/lookback@v0.1.1
         with:
           fail-on: high
           hits-only: true

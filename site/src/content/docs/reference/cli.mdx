@@ -24,13 +24,13 @@ Report applicable advisories, workarounds, upstream links and any matching sourc
 | `--ignore ID` | Omit one advisory. Repeat the flag for more. Default none. Unknown IDs are errors. |
 | `--max-hints N` | Positive number of hints to show per advisory. Default 5. Changes text display only. |
 
-Discovery looks upward for `workspace.blood` first, then `package.blood`. It reads `toolchain:` at that root. Without a pin, one distinct official Blood tag in `package.lock` can supply the release. A measured package lock version takes precedence for that package. If the locked version has no measurements, the report says so and falls back to the compiler release. Lookback omits package bugs for unused dependencies in a detected project.
+Discovery looks upward for `workspace.blood` first, then `package.blood`. It reads `toolchain:` at that root. Without a pin, one distinct official Blood tag in `package.lock` can supply the release. A measured package lock version takes precedence for that package. If the locked version has no measurements, or the lock has a branch or commit instead of a release, the report says so and falls back to the compiler release. An entry without a release tag counts as the release of a tagged entry with the same commit. Lookback omits package bugs for unused dependencies in a detected project.
 
 ```sh
 lookback check . --fail-on high --hits-only --max-hints 2
 ```
 
-An unmeasured compiler or package release produces a notice and exit 0 in report mode. With a threshold it is an error. Read `measured` before interpreting an empty report.
+A missing measurement produces a notice and exit 0 in report mode. With a threshold it is an error. This covers an unmeasured compiler or package release, a package locked to no release and a measured release without a result for an advisory that applies. When only the compiler is unmeasured, the report still lists the bugs of packages locked to a measured release. Read `measured` and `missing` before interpreting an empty report.
 
 ## diff
 
@@ -75,7 +75,7 @@ Requires a runnable Blood toolchain. This command executes the advisory programs
 | `--only ID` | Repeat to select specific advisories. Default all. |
 | `--offline` | Skip repros marked `network`. By default run them too. |
 | `--jobs N` | Positive worker count. Default half the logical CPU count rounded down, clamped to 1–6. If unknown, use one worker. |
-| `--update` | Write outcomes and release metadata. Default compare only. A successful update returns 0 even with mismatches. Refuses to add results from another platform to the matrix. |
+| `--update` | Write outcomes and release metadata. Default compare only. A successful update returns 0 even with mismatches, but 1 for a [newly untestable](#newly-untestable-repros) repro. Refuses results from another platform, a new release without any answer and a run that skips everything. If the binary is not the one the release was recorded with, the run has to cover every repro, so leave out `--only` and `--offline`. |
 | `--matrix PATH` | Internal path override for reading and writing the matrix. Defaults to `advisories/matrix.json` in the checkout or bundled package. A missing file starts empty. |
 
 ```sh
@@ -84,12 +84,16 @@ lookback verify --only LB-00917 --offline
 
 A leading `+` marks a new measurement, `!` a mismatch and a space a match. Both recorded `fixed` and `unaffected` expect the raw outcome `ok`. Platform and digest differences produce warnings in the report.
 
+### Newly untestable repros
+
+A repro can stop giving an answer on a new release, for example because the manifest format changed. If it gave one on the release before, or on the same release when it was recorded, `verify` marks it with `!`, lists it under `newly untestable` and exits 1. Fix the repro rather than recording the gap.
+
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | `0` | Completed, including report-only findings, new measurements and successful updates |
-| `1` | `check` met the threshold or `verify` found a mismatch without `--update` |
+| `1` | `check` met the threshold, or `verify` found a mismatch without `--update` or a newly untestable repro |
 | `2` | Invalid arguments, missing pin, unknown ID, required measurement absent, database validation error, unreadable file, compiler that cannot run or broken output pipe |
 | `130` | Interrupted with Ctrl+C |
 
@@ -115,8 +119,10 @@ Every result has integer `schema` equal to `1`. A shared advisory object has str
 
 - `version` and `version_from` are strings. `measured` is a boolean and `files_scanned` an integer.
 - `advisories` is an array of shared objects with strings `measured_on` and `evidence`, nullable strings `note` and `fixed_in`, boolean `has_detector` and an array `hints`. Each hint has string `path`, integer `line` and string `note`. JSON includes all hints.
-- `untestable` and `failing` are arrays of IDs. The former covers the selected release without ignored advisories. The latter reflects threshold and hint policy.
+- `untestable` and `failing` are arrays of IDs. The former covers advisories that apply to the project, without ignored ones. The latter reflects threshold and hint policy.
+- `missing` is an array of IDs that apply but have no result on the measured release they are looked up by.
 - `unmeasured_packages` maps a package to its locked release if the matrix lacks that release.
+- `unresolved_packages` maps a package to the ref or commit it is locked to if that is no release, or to null if the lock has neither.
 
 ### Diff result
 
@@ -128,6 +134,6 @@ Every result has integer `schema` equal to `1`. A shared advisory object has str
 
 ### Verify result
 
-`reports` is an array of objects with strings `version` and `blood`, nullable string `warning` and array `results`. Each result contains `id`, `outcome` (`ok`, `affected` or `untestable`), `evidence`, nullable `recorded` and `verdict` (`match`, `new` or `mismatch`). At the top level, `skipped` lists IDs, `mismatches` is an integer and `updated` a boolean.
+`reports` is an array of objects with strings `version` and `blood`, nullable string `warning` and array `results`. Each result contains `id`, `outcome` (`ok`, `affected` or `untestable`), `evidence`, nullable `recorded` and `verdict` (`match`, `new` or `mismatch`). At the top level, `skipped` lists IDs, `mismatches` is an integer and `updated` a boolean. `newly_untestable` maps a release to IDs. After an update, `incomplete` maps a release to the IDs that still have no result on it.
 
 [Read the implementation](https://github.com/dass-blood/lookback/blob/main/lookback/cli.py) · <a href={import.meta.env.BASE_URL + 'reference/catalog/'}>Browse advisories →</a>

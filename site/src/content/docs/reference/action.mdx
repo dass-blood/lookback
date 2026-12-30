@@ -21,7 +21,7 @@ All inputs are optional strings.
 This is the passing exception case for the [repository fixture](https://github.com/dass-blood/lookback/blob/main/.github/workflows/ci.yml). It assumes Lookback itself was checked out. Change the path for another repository and review each exception.
 
 ```yaml
-- uses: dass-blood/lookback@v0.1.0
+- uses: dass-blood/lookback@v0.1.1
   with:
     path: tests/fixtures/project
     fail-on: critical
@@ -41,7 +41,7 @@ The action writes a job summary and prints source hints and workarounds in the s
 | `match-count` | Advisories with at least one source hint. |
 | `failing-ids` | JSON array of IDs that reached the threshold. |
 
-A threshold failure still writes the outputs. Invalid inputs fail before results are available. Exit 0 passes. Exit 1 signals a threshold match. Exit 2 signals an error such as a missing path, invalid ID or unmeasured release with a threshold. GitHub marks both nonzero results as failures by default.
+A threshold failure still writes the outputs. Invalid inputs fail before results are available. Exit 0 passes. Exit 1 signals a threshold match. Exit 2 signals an error such as a missing path, invalid ID or, with a threshold, a missing measurement. GitHub marks both nonzero results as failures by default.
 
 For structured data, invoke <a href={import.meta.env.BASE_URL + 'reference/cli/#check'}>check with JSON</a> directly. The composite action exposes neither `--json` nor `--max-hints`.
 

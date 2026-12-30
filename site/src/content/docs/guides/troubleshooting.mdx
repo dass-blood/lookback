@@ -27,6 +27,14 @@ For a newer pin, update your Lookback checkout or installation and confirm the r
 
 The same rule covers `sql` and `diff`, which are checked by the release in `package.lock`. If that one is unmeasured, lock a measured release or use `--ignore` for the advisories of that package.
 
+## not measured: LB-00917 on 0.0.99
+
+The release is in the matrix but has no result for this advisory. With a threshold that is an error. Update Lookback, measure the release with `lookback verify --update` or use `--ignore` for the advisory.
+
+## cannot tell the release of sql
+
+`package.lock` has a branch or a commit for the package instead of a release tag. Lock a release, or use `--ignore` for the advisories of that package after checking them yourself.
+
 ## failing (--fail-on critical)
 
 The threshold matched. Read the ID and inspect its repro. By default even advisories without a source hint count. To reproduce a policy that gates only on hints, rerun from the project root.
@@ -49,12 +57,14 @@ lookback verify --blood ~/blood-0.0.25/blood --only LB-00917
 
 Read the evidence. A failed control, unknown diagnostic, timeout or failed `blood pkg lock` prevents a reliable verdict. Restore network access for package repros or use `lookback verify --offline` to skip them. A skipped case provides no new evidence.
 
+`newly untestable` means that the repro gave an answer on the release before. Often the new release wants another manifest or refuses old syntax. Adapt the repro. A `package-X.Y.Z.blood` next to `package.blood` replaces it from that release on.
+
 ## the matrix was measured on linux-x86_64
 
 `lookback verify --update` does not add results from another platform. Run it on Linux x86_64, or leave out `--update` to compare only.
 
 ## not the binary the matrix was recorded with
 
-The version matches but the binary digest differs. Compare the platform and `binary_sha256` with [matrix.json](https://github.com/dass-blood/lookback/blob/main/advisories/matrix.json). Retry `lookback verify` with the recorded binary before investigating a mismatch. Preserve the original evidence until you understand the difference.
+The version matches but the binary digest differs. Compare the platform and `binary_sha256` with [matrix.json](https://github.com/dass-blood/lookback/blob/main/advisories/matrix.json). Retry `lookback verify` with the recorded binary before investigating a mismatch. Preserve the original evidence until you understand the difference. `--update` accepts another binary only when it runs every repro, without `--only` and `--offline`.
 
 <a href={import.meta.env.BASE_URL + 'reference/cli/'}>Review the CLI contract →</a>

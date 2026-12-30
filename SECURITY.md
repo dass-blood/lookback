@@ -8,7 +8,7 @@ Use [Report a vulnerability](https://github.com/dass-blood/lookback/security/adv
 
 Say which version or commit you used and how to reproduce it. Fixes go into the latest release. Older ones don't get updates.
 
-`lookback check` never runs the project it looks at. `lookback verify` runs the repros in `advisories/`, and `scripts/triage.py scaffold --blood` runs code copied from an issue, so read that code first. These are by design.
+`lookback check` never runs the project it looks at. `lookback verify` runs the repros in `advisories/`, and `scripts/triage.py scaffold --blood` runs code copied from an issue, so read that code first. `--dry-run` prints it and runs nothing. These are by design. The programs get a short list of environment variables without tokens, but they run as you and can read your files.
 
 ## Bugs in Blood
 

@@ -85,7 +85,7 @@ test "bug: the first argument keeps its value" { .. }
 - `bug: ` tests assert the correct behaviour, so they fail while the bug exists.
 - `trap CODE: ` tests are for a trap that should happen and doesn't.
 
-A repro that uses packages also needs a `package.blood`. [LB-05233](advisories/LB-05233) is an example. [LB-05243](advisories/LB-05243) shows `closed_stdout`, for a bug that needs a program instead of tests.
+A repro that uses packages also needs a `package.blood`. [LB-05233](advisories/LB-05233) is an example. If a release changed the manifest format, a `package-X.Y.Z.blood` next to it is used from X.Y.Z on, like in [LB-07622](advisories/LB-07622). [LB-05243](advisories/LB-05243) shows `closed_stdout`, for a bug that needs a program instead of tests.
 
 ### 4. Run it
 
@@ -108,6 +108,10 @@ Or use binaries you already have. Repeat `--blood` for each:
 ```sh
 bin/lookback verify --only LB-00917 --blood ~/blood-0.0.24/blood --blood ~/blood-0.0.25/blood --update
 ```
+
+If a release was recorded with another binary than yours, `--update` refuses `--only`. Use the official binary, or measure all advisories.
+
+If `verify` says `newly untestable`, the repro worked on the release before and doesn't on this one. Adapt it instead of recording that.
 
 Don't edit `advisories/matrix.json` by hand. If you can't run Linux x86_64, open the pull request without the matrix and say so. The `Tests` checks stay red until it's measured.
 
@@ -144,8 +148,8 @@ If an issue turns out not to reproduce, that's worth recording too: `scripts/tri
 For maintainers. Set `__version__` in `lookback/__init__.py`, commit, then tag that commit:
 
 ```sh
-git tag v0.1.0
-git push origin v0.1.0
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
 The release workflow refuses a tag that doesn't match `__version__`. It builds the wheel, the sdist and the six archives, tests each archive on its own platform and publishes them. Started by hand on a branch, it does all of that except publishing.
