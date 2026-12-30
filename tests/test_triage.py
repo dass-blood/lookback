@@ -1,9 +1,11 @@
 """Tests for scripts/triage.py. GitHub is a small server in this process."""
 
+import hashlib
 import http.server
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import tarfile
@@ -13,8 +15,8 @@ import unittest
 import urllib.parse
 from unittest import mock
 
-from lookback import db, github, triage
-from tests.helpers import WINDOWS, TempCase, fake_blood, run, script
+from lookback import db, github, triage, verify
+from tests.helpers import REPO, WINDOWS, TempCase, fake_blood, run, script
 from tests.test_verify import choice
 
 BODY = """**Version**
@@ -307,10 +309,23 @@ class Scaffold(TriageCase):
         self.assertEqual((a.package, a.network), ("diff", True))
         self.assertEqual((folder / "package.blood").read_text(encoding="utf-8"), (self.dir / "LB-05233/package.blood").read_text(encoding="utf-8"))
 
+    def test_every_manifest_of_a_package_is_copied(self):
+        self.advisory("LB-07622")
+        self.answer("contents/pkg", [{"name": "sql", "type": "dir"}])
+        folder, out = self.draft(issue(7, body=fenced("fn f() { sql.migrate() }")))
+        names = ["package-0.0.27.blood", "package.blood"]
+        self.assertEqual(sorted(p.name for p in folder.glob("package*")), names)
+        for name in names:
+            self.assertEqual((folder / name).read_bytes(), (self.dir / "LB-07622" / name).read_bytes())
+        # Without packages, neither stays behind.
+        self.draft(issue(7), "--force")
+        self.assertEqual(list(folder.glob("package*")), [])
+
     def test_other_packages(self):
         self.answer("contents/pkg", [{"name": name, "type": "dir"} for name in ("csv", "toml")])
         folder, _ = self.draft(issue(7, "[toml] x", body=fenced("fn f() { csv.a(); toml.b() }")))
         self.assertEqual(db._parse(folder / "advisory.toml").package, "toml")
+        self.assertEqual(sorted(p.name for p in folder.glob("package*")), ["package.blood"])
         self.assertIn('Dep { name: "toml", source: .Blood }\n        Dep { name: "csv", source: .Blood }',
                       (folder / "package.blood").read_text(encoding="utf-8"))
 
@@ -335,9 +350,19 @@ class Scaffold(TriageCase):
 
     def test_run_with_blood(self):
         report = {"choices": [choice("control: a"), choice("bug: b", "Failed", "blood trap: bounds_check in x")]}
-        folder, out = self.draft(issue(7), "--dry-run", "--blood", self.write_blood("tools/blood", "0.0.99", report))
+        blood = self.write_blood("tools/blood", "0.0.99", report)
+        _, out = self.draft(issue(7), "--blood", blood)
         self.assertIn("Blood 0.0.99: affected, trap, bounds_check", out)
-        self.assertFalse(folder.exists())
+
+    def test_dry_run_runs_nothing(self):
+        blood = self.write_blood("tools/blood", "0.0.99", {"choices": []})
+        self.answer("issues/7", issue(7))
+        with mock.patch.object(verify.subprocess, "Popen", side_effect=AssertionError("started a program")):
+            code, out, err = self.triage("scaffold", 7, "--dry-run", "--blood", blood)
+            self.assertEqual((code, out), (2, ""))
+            self.assertIn("--dry-run runs nothing", err)
+            self.assertEqual(self.triage("scaffold", 7, "--dry-run")[0], 0)
+        self.assertFalse((self.dir / "LB-00007").exists())
 
     def test_errors(self):
         self.answer("issues/7", issue(7, pull_request={}))
@@ -476,10 +501,15 @@ class Releases(TriageCase):
                            {"LB-00917": ("affected", "e")})
         self.matrix.save(self.dir / "matrix.json")
 
-    def release(self, version, archive=None, digest=None, **more):
+    def release(self, version, archive=None, digest=None, sums=None, **more):
+        """`sums` is the text of SHA256SUMS.txt, or False for a release without one."""
         name = f"blood-{version}-linux-x86_64.tar.gz"
         self.server.answers[f"/files/{name}"] = archive
         assets = [{"name": f"blood-{version}-linux-arm64.tar.gz"}]
+        if sums is not False:
+            sums = sums or f"{'1' * 64}  blood-{version}-linux-arm64.tar.gz\n{hashlib.sha256(archive or b'').hexdigest()}  {name}\n"
+            self.server.answers[f"/files/{version}/SHA256SUMS.txt"] = sums.encode()
+            assets.append({"name": "SHA256SUMS.txt", "browser_download_url": f"{self.host}/files/{version}/SHA256SUMS.txt"})
         if archive is not None:
             assets.append({"name": name, "browser_download_url": f"{self.host}/files/{name}",
                            "size": len(archive), "digest": digest})
@@ -548,6 +578,57 @@ class Releases(TriageCase):
         self.assertIn("GitHub says sha256:000", err)
         self.assertEqual(db.Matrix.load(self.dir / "matrix.json").releases, ["0.0.24"])
 
+    def refuse_to_measure(self, message, *releases):
+        """Measuring fails with the message before anything that was downloaded runs."""
+        self.answer("releases", list(releases))
+        with mock.patch.object(verify.subprocess, "Popen", side_effect=AssertionError("started a program")):
+            code, _, err = self.triage("releases", "--measure", "--update")
+        self.assertEqual(code, 2)
+        self.assertIn(message, err)
+        self.assertEqual(db.Matrix.load(self.dir / "matrix.json").releases, ["0.0.24"])
+
+    def test_checksums_are_required(self):
+        archive = self.blood("0.0.25")
+        # GitHub's own digest does not stand in for the file.
+        digest = "sha256:" + hashlib.sha256(archive).hexdigest()
+        name = "blood-0.0.25-linux-x86_64.tar.gz"
+        self.refuse_to_measure("has no SHA256SUMS.txt", self.release("0.0.25", archive, digest, sums=False))
+        self.refuse_to_measure("SHA256SUMS.txt says sha256:000", self.release("0.0.25", archive, sums=f"{'0' * 64}  {name}\n"))
+        for sums in ("\n", f"{digest[7:]}  other-{name}\n", f"{digest[7:]}  {name}.sig\n", f"{digest[7:20]}  {name}\n",
+                     f"{digest[7:]}  {name}\n{'0' * 64}  {name}\n"):
+            self.refuse_to_measure(f"no checksum for {name}", self.release("0.0.25", archive, sums=sums))
+        good, bad = self.release("0.0.25", archive), self.release("0.0.26", self.blood("0.0.26"), sums=False)
+        self.refuse_to_measure("Blood 0.0.26 has no SHA256SUMS.txt", good, bad)
+
+    @unittest.skipIf(WINDOWS, "--measure is for Linux")
+    def test_the_archive_has_to_be_the_release(self):
+        for inside in ("0.0.26", "0.0.25-dev"):
+            self.answer("releases", [self.release("0.0.25", self.blood(inside))])
+            code, _, err = self.triage("releases", "--measure", "--update")
+            self.assertEqual(code, 2)
+            self.assertIn(f"blood {inside}" if "dev" in inside else "this is Blood 0.0.26, not 0.0.25", err)
+        self.assertEqual(db.Matrix.load(self.dir / "matrix.json").releases, ["0.0.24"])
+
+    @unittest.skipIf(WINDOWS, "--measure is for Linux")
+    def test_newly_untestable(self):
+        broken = pack(("blood", fake_blood("0.0.25", {"choices": [choice("control: a", "Failed"), choice("bug: b")]})))
+        self.answer("releases", [self.release("0.0.25", broken)])
+        code, got = self.triage_json("releases", "--measure")
+        self.assertEqual((code, got["newly_untestable"]), (1, {"0.0.25": ["LB-00917"]}))
+        self.assertIn("newly untestable on Blood 0.0.25: LB-00917", self.triage("releases", "--measure")[1])
+
+    @unittest.skipIf(WINDOWS, "--measure is for Linux")
+    def test_downloaded_programs_get_no_token(self):
+        report = json.dumps({"choices": [choice("control: a"), choice("bug: b")]})
+        spy = pack(("blood", f"#!/bin/sh\nenv >> '{self.dir}/seen'\n"
+                             f'if [ "$1" = --version ]; then echo "blood 0.0.25 (test)"; else echo \'{report}\'; fi\n'))
+        self.answer("releases", [self.release("0.0.25", spy)])
+        self.assertEqual(self.triage("releases", "--measure")[0], 0)
+        seen = (self.dir / "seen").read_text(encoding="utf-8")
+        self.assertIn("BLOOD_TOOLCHAIN=local", seen)
+        self.assertNotIn("GITHUB_TOKEN", seen)
+        self.assertNotIn("secret", seen)
+
     def test_errors(self):
         self.answer("releases", [])
         for args in (("--update",), ("--jobs", 2), ("--only", "LB-1")):
@@ -590,6 +671,50 @@ class Releases(TriageCase):
         blood = triage.extract(archive, self.dir / "out")
         self.assertTrue(os.access(blood, os.X_OK))
         self.assertTrue((self.dir / "out/std-store/x").is_file())
+
+
+@unittest.skipIf(WINDOWS or not shutil.which("sha256sum"), "for the Linux runners")
+class DownloadScripts(TempCase):
+    """.github/fetch-blood.sh and check-blood.sh, with a gh that takes files from a folder."""
+
+    def setUp(self):
+        super().setUp()
+        self.program("bin/gh", f"#!/bin/sh\ncp '{self.dir}'/release/* .\n", "")
+        self.env = {"PATH": f"{self.dir}/bin:{os.environ['PATH']}", "GH_TOKEN": "secret"}
+
+    def call(self, name, version):
+        return subprocess.run([REPO / ".github" / name, version, self.dir / "out"], env=self.env, capture_output=True, text=True)
+
+    def publish(self, blood, digest=None):
+        name = "blood-0.0.25-linux-x86_64.tar.gz"
+        archive = pack(("blood", blood))
+        self.write("release/SHA256SUMS.txt", f"{digest or hashlib.sha256(archive).hexdigest()}  {name}\n")
+        (self.dir / "release" / name).write_bytes(archive)
+
+    def test_download_runs_nothing(self):
+        self.publish(f"#!/bin/sh\ntouch '{self.dir}/ran'\necho 'blood 0.0.25 (test)'\n")
+        done = self.call("fetch-blood.sh", "0.0.25")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue((self.dir / "out/blood").is_file())
+        self.assertFalse((self.dir / "ran").exists())
+
+    def test_wrong_checksum(self):
+        self.publish("x", "0" * 64)
+        self.assertNotEqual(self.call("fetch-blood.sh", "0.0.25").returncode, 0)
+        self.assertFalse((self.dir / "out/blood").exists())
+
+    def test_banner(self):
+        for banner, version, code in (("blood 0.0.25 (test)", "0.0.25", 0), ("blood 0.0.25", "0.0.25", 0),
+                                      ("blood 0.0.25 (test)", "0.0.2", 1), ("blood 0.0.25-dev (test)", "0.0.25", 1),
+                                      ("blood 0.0.26 (test)", "0.0.25", 1), ("", "0.0.25", 1)):
+            self.program("out/blood", f"#!/bin/sh\necho '{banner}'\n", "")
+            self.assertEqual(self.call("check-blood.sh", version).returncode, code, banner)
+
+    def test_no_step_with_a_token_runs_blood(self):
+        for path in (REPO / ".github/workflows").glob("*.yml"):
+            for step in re.split(r"\n      - ", path.read_text(encoding="utf-8")):
+                if "github.token" in step:
+                    self.assertNotRegex(step, r"check-blood|lookback verify|blood/blood", path.name)
 
 
 class Client(TriageCase):

@@ -2,7 +2,8 @@ name: Verify releases
 
 # Runs every repro on the official binaries and compares the result with the
 # matrix. It never commits. For a release that isn't in the matrix yet, the
-# updated matrix.json is attached to the run.
+# updated matrix.json is attached to the run. A repro that gave an answer on the
+# release before and gives none now fails the run.
 
 on:
   schedule:
@@ -81,6 +82,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github/fetch-blood.sh "$VERSION" "$RUNNER_TEMP/blood"
+      - name: Check the version
+        run: .github/check-blood.sh "$VERSION" "$RUNNER_TEMP/blood"
       - name: Run the repros
         id: verify
         run: |
@@ -88,10 +91,15 @@ jobs:
           if ! bin/lookback list --json | jq -e --arg v "$VERSION" '.releases | index($v)' > /dev/null; then
             cp advisories/matrix.json "$RUNNER_TEMP/matrix.json"
             args+=(--matrix "$RUNNER_TEMP/matrix.json" --update)
-            echo "new=true" >> "$GITHUB_OUTPUT"
+            new=true
           fi
           code=0
           bin/lookback "${args[@]}" > result.txt || code=$?
+          # Exit code 1 is a finding, for example a repro that no longer works. The matrix is written then too.
+          if [ "${new:-}" = true ] && [ "$code" -le 1 ]; then
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+          sed -n 's/^newly untestable.*/::error::&/p' result.txt
           cat result.txt
           {
             echo "### Blood $VERSION"
@@ -101,7 +109,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
       - name: Attach the updated matrix
-        if: steps.verify.outputs.new == 'true'
+        if: ${{ !cancelled() && steps.verify.outputs.new == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: matrix-${{ matrix.version }}

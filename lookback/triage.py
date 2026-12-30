@@ -322,6 +322,8 @@ def make_advisory(issue, cls, fix, package):
 
 
 def cmd_scaffold(args):
+    if args.dry_run and args.blood:
+        raise Failure("--dry-run runs nothing. Read the draft, then leave out --dry-run to use --blood.")
     folder = args.root / f"LB-{args.issue:05d}"
     if folder.exists() and not (args.force or args.dry_run):
         raise Failure(f"{folder} exists. Pass --force to overwrite it.")
@@ -471,12 +473,14 @@ def pending_releases(releases, advisories, matrix):
         if not missing:
             continue
         name = f"blood-{version}-linux-x86_64.tar.gz"
-        asset = next((a for a in release["assets"] if a["name"] == name), None)
+        assets = {a["name"]: a for a in release["assets"]}
+        asset, checksums = assets.get(name), assets.get("SHA256SUMS.txt")
         rows.append({
             "version": version, "published": release["published_at"][:10],
             "measured": version in matrix.data["releases"], "missing": missing,
             "asset": asset and {"url": asset["browser_download_url"], "size": asset["size"],
                                 "digest": asset.get("digest")},
+            "checksums": checksums and checksums["browser_download_url"],
         })
     return sorted(rows, key=lambda r: db.version_key(r["version"]))
 
@@ -501,14 +505,31 @@ def extract(archive, folder):
     return blood
 
 
+def _published_digest(api, row, folder):
+    """The SHA-256 that the release's own SHA256SUMS.txt has for the archive."""
+    if not row["checksums"]:
+        raise Failure(f"Blood {row['version']} has no SHA256SUMS.txt, so its archive cannot be checked")
+    path = folder / "SHA256SUMS.txt"
+    api.download(row["checksums"], path)
+    name = f"blood-{row['version']}-linux-x86_64.tar.gz"
+    found = re.findall(rf"^([0-9a-f]{{64}}) [ *]{re.escape(name)}\r?$", path.read_text(encoding="utf-8", errors="replace"), re.M)
+    path.unlink()
+    if len(set(found)) != 1:
+        raise Failure(f"{row['checksums']}: no checksum for {name}")
+    return found[0]
+
+
 def _fetch(api, row, folder):
+    want = _published_digest(api, row, folder)
     archive = folder / f"blood-{row['version']}.tar.gz"
     print(f"downloading {row['asset']['url']} ({row['asset']['size'] / 1e6:.0f} MB)", file=sys.stderr)
     api.download(row["asset"]["url"], archive)
     with open(archive, "rb") as f:
-        digest = "sha256:" + hashlib.file_digest(f, "sha256").hexdigest()
-    if row["asset"]["digest"] and row["asset"]["digest"] != digest:
-        raise Failure(f"{row['asset']['url']}: the download has {digest}, GitHub says {row['asset']['digest']}")
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+    if digest != want:
+        raise Failure(f"{row['asset']['url']}: the download has sha256:{digest}, SHA256SUMS.txt says sha256:{want}")
+    if row["asset"]["digest"] and row["asset"]["digest"] != f"sha256:{digest}":
+        raise Failure(f"{row['asset']['url']}: the download has sha256:{digest}, GitHub says {row['asset']['digest']}")
     target = folder / row["version"]
     target.mkdir()
     blood = extract(archive, target)
@@ -556,8 +577,12 @@ def cmd_releases(args):
     wanted = skipped.union(*(r["missing"] for r in rows))
     with tempfile.TemporaryDirectory(prefix="lookback-") as temp:
         command = ["verify", "--matrix", str(path)]
-        for r in rows:
-            command += ["--blood", str(_fetch(api, r, Path(temp)))]
+        # Nothing that was downloaded runs before all downloads are done and checked.
+        for r, blood in [(r, _fetch(api, r, Path(temp))) for r in rows]:
+            version, _ = verify.release_info(blood)
+            if version != r["version"]:
+                raise Failure(f"{r['asset']['url']}: this is Blood {version}, not {r['version']}")
+            command += ["--blood", str(blood)]
         for a in chosen:
             if a.id in wanted:
                 command += ["--only", a.id]
@@ -608,7 +633,7 @@ def _parser():
     c.add_argument("issue", type=_issue)
     c.add_argument("--class", dest="cls", choices=db.CLASSES, help="instead of the guess")
     c.add_argument("--force", action="store_true", help="overwrite an existing advisory")
-    c.add_argument("--dry-run", action="store_true", help="print the files, write nothing")
+    c.add_argument("--dry-run", action="store_true", help="print the files, write and run nothing")
     c.add_argument("--blood", metavar="PATH", help="run the draft with this binary (runs code from the issue)")
     c.set_defaults(run=cmd_scaffold)
 

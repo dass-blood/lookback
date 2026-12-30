@@ -150,5 +150,8 @@ jobs:
         run: |
           set -o pipefail
           version=$(bin/lookback list --json | jq -r '.releases[-1]')
+          echo "BLOOD_VERSION=$version" >> "$GITHUB_ENV"
           .github/fetch-blood.sh "$version" "$RUNNER_TEMP/blood"
+      - name: Check the version
+        run: .github/check-blood.sh "$BLOOD_VERSION" "$RUNNER_TEMP/blood"
       - run: bin/lookback verify --blood "$RUNNER_TEMP/blood/blood"
