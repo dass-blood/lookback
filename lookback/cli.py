@@ -45,8 +45,8 @@ def _require_measured(matrix, version):
 
 # check
 
-def _applicable(advisories, matrix, version, found):
-    """(advisory, release that counts, note) for every advisory that applies."""
+def _concerning(advisories, matrix, version, found):
+    """(advisory, release that counts, note) for every advisory about something the project uses."""
     for a in advisories:
         release, note = version, None
         if a.package:
@@ -57,10 +57,15 @@ def _applicable(advisories, matrix, version, found):
                 release = locked
             elif locked:
                 note = f"`{a.package}` is locked to {locked}, which has no measurements"
+            elif found and a.package in found.unresolved:
+                note = f"`{a.package}` is locked to {_pin(found.unresolved[a.package])}, which is not a release"
             if not found:
                 note = f"applies if you use the `{a.package}` package"
-        if matrix.status(a.id, release) == "affected":
-            yield a, release, note
+        yield a, release, note
+
+
+def _pin(ref):
+    return ref or "an unknown commit"
 
 
 def cmd_check(args, advisories, matrix):
@@ -82,12 +87,25 @@ def cmd_check(args, advisories, matrix):
         raise Failure(f"--ignore: no such advisory: {', '.join(sorted(unknown_ids))}")
     advisories = [a for a in advisories if a.id not in args.ignore]
     # The compiler's release stands in for these, which is a guess.
-    locks = {a.package: found.packages.get(a.package) for a in advisories if a.package} if found else {}
-    guessed = {name: v for name, v in sorted(locks.items()) if v and v not in matrix.data["releases"]}
+    names = sorted({a.package for a in advisories if a.package}) if found else []
+    guessed = {name: found.packages[name] for name in names
+               if found.packages.get(name) and found.packages[name] not in matrix.data["releases"]}
+    unresolved = {name: found.unresolved[name] for name in names if name in found.unresolved}
     if guessed and args.fail_on:
         raise Failure("no measurements for " + ", ".join(f"`{name}` {v}" for name, v in guessed.items())
                       + " in package.lock. Lock a measured release, or --ignore the advisories of the package.")
-    rows = list(_applicable(advisories, matrix, version, found))
+    if unresolved and args.fail_on:
+        raise Failure("cannot tell the release of " + ", ".join(f"`{name}` ({_pin(v)})" for name, v in unresolved.items())
+                      + " in package.lock. Lock a measured release, or --ignore the advisories of the package.")
+    concerning = list(_concerning(advisories, matrix, version, found))
+    # A release can be in the matrix with results for some advisories only.
+    missing = {a.id: release for a, release, _ in concerning
+               if release in matrix.data["releases"] and matrix.missing([a.id], release)}
+    if missing and args.fail_on:
+        raise Failure("not measured: " + _on_releases(missing)
+                      + ". Run `lookback verify --update` with that release, or --ignore them.")
+    untestable = {a.id: release for a, release, _ in concerning if matrix.status(a.id, release) == "untestable"}
+    rows = [row for row in concerning if matrix.status(row[0].id, row[1]) == "affected"]
     scan = args.path or root
     sources = project.read_sources(scan) if scan and rows else []
     rows = [(a, release, note, detect.run(a.id, sources)) for a, release, note in rows]
@@ -98,7 +116,6 @@ def cmd_check(args, advisories, matrix):
         floor = db.SEVERITIES.index(args.fail_on)
         failing = [a.id for a, _, _, hits in rows
                    if db.SEVERITIES.index(a.severity) >= floor and (hits or not args.hits_only)]
-    untestable = [a.id for a in advisories if matrix.status(a.id, version) == "untestable"]
 
     if args.json:
         _emit({
@@ -112,16 +129,17 @@ def cmd_check(args, advisories, matrix):
                  "hints": [vars(h) for h in hits]}
                 for a, release, note, hits in rows
             ],
-            "untestable": untestable, "unmeasured_packages": guessed, "failing": failing,
+            "untestable": list(untestable), "missing": sorted(missing), "unmeasured_packages": guessed,
+            "unresolved_packages": unresolved, "failing": failing,
         })
         return FOUND if failing else OK
 
     print(f"Blood {version} (from {origin})")
     if not known:
         print(f"No measurements for this release. Measured: {', '.join(matrix.releases)}.")
-        return OK
-    print(f"{len(rows)} advisories apply, {sum(bool(r[3]) for r in rows)} with a matching pattern "
-          f"in {len(sources)} files.")
+    if known or rows:
+        print(f"{len(rows)} advisories apply{'' if known else ' to locked packages'}, "
+              f"{sum(bool(r[3]) for r in rows)} with a matching pattern in {len(sources)} files.")
     for a, release, note, hits in rows:
         print(f"\n{_tag(a)}  {a.title}")
         print(f"  {a.url} ({_upstream(a, matrix.fixed_in(a.id, release))})")
@@ -136,13 +154,24 @@ def cmd_check(args, advisories, matrix):
             print(f"  hint: {len(hits) - args.max_hints} more")
     if any(r[3] for r in rows):
         print("\nHints come from token patterns. They can be wrong, and no hint does not mean safe.")
+    instead = f" Used the results of {version} instead." if known else ""
     for name, locked in guessed.items():
-        print(f"\nNo measurements for `{name}` {locked} from package.lock. Used the results of {version} instead.")
+        print(f"\nNo measurements for `{name}` {locked} from package.lock.{instead}")
+    for name, ref in unresolved.items():
+        print(f"\nCannot tell the release of `{name}` from package.lock, it is locked to {_pin(ref)}.{instead}")
+    if missing:
+        print(f"\nNot measured: {_on_releases(missing)}")
     if untestable:
-        print(f"\nCould not be measured on {version}: {', '.join(untestable)}")
+        print(f"\nCould not be measured: {_on_releases(untestable)}")
     if failing:
         print(f"\nfailing (--fail-on {args.fail_on}): {', '.join(failing)}")
     return FOUND if failing else OK
+
+
+def _on_releases(found):
+    """`LB-1, LB-2 on 0.0.25` for {advisory id: release}."""
+    return "; ".join(f"{', '.join(i for i, v in found.items() if v == release)} on {release}"
+                     for release in sorted(set(found.values()), key=db.version_key))
 
 
 def _upstream(advisory, fixed_in):

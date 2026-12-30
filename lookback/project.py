@@ -10,6 +10,7 @@ from .source import Source
 MANIFESTS = ("workspace.blood", "package.blood")
 SKIP_DIRS = {".git", ".blood", "node_modules", "target"}
 MAX_SOURCE_BYTES = 2_000_000
+OFFICIAL = re.compile(r"https://github\.com/anomalyco/blood(?:\.git)?")
 
 
 @dataclass
@@ -18,6 +19,7 @@ class Project:
     version: str | None = None
     version_from: str | None = None
     packages: dict = field(default_factory=dict)  # name -> release tag in the lock, or None
+    unresolved: dict = field(default_factory=dict)  # official package in the lock without a release -> ref or commit
 
 
 def _code(path):
@@ -66,15 +68,24 @@ def load(root):
                 project.packages.setdefault(name, None)
     lock = root / "package.lock"
     if lock.is_file():
-        tags = set()
+        tags, commits, untagged = set(), {}, {}
         for entry in _code(lock).split("LockedDep")[1:]:
-            name = re.search(r'\bname\s*:\s*"([^"]+)"', entry)
-            tag = re.search(r'\bref\s*:\s*"refs/tags/v(\d+\.\d+\.\d+)"', entry)
-            official = re.search(r'\burl\s*:\s*"https://github\.com/anomalyco/blood(\.git)?"', entry)
-            if name and official:
-                project.packages[name[1]] = tag[1] if tag else None
-                if tag:
-                    tags.add(tag[1])
+            fields = dict(reversed(re.findall(r'\b(name|url|ref|commit)\s*:\s*"([^"]+)"', entry)))
+            if "name" not in fields or not OFFICIAL.fullmatch(fields.get("url", "")):
+                continue
+            name, ref, commit = fields["name"], fields.get("ref"), fields.get("commit")
+            tag = re.fullmatch(r"refs/tags/v(\d+\.\d+\.\d+)", ref or "")
+            if tag:
+                project.packages[name] = tag[1]
+                tags.add(tag[1])
+                commits[commit] = tag[1]
+            else:
+                untagged[name] = ref, commit
+        for name, (ref, commit) in untagged.items():
+            # Dependencies of dependencies have only a commit, often the one of a tag next to them.
+            project.packages[name] = commits.get(commit) if commit else None
+            if not project.packages[name]:
+                project.unresolved[name] = ref or commit
         if not project.version and len(tags) == 1:
             project.version, project.version_from = tags.pop(), "package.lock"
     return project

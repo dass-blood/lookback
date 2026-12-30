@@ -26,7 +26,7 @@ def log(text):
 
 
 def publish(report):
-    values = outputs(report)
+    values, rows = outputs(report), report["advisories"]
     if output := os.getenv("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as file:
             for key, value in values.items():
@@ -34,13 +34,19 @@ def publish(report):
 
     # Keep project-controlled paths and source text out of Markdown.
     lines = [f"### Lookback · Blood {report['version']}", ""]
-    if not report["measured"]:
+    if not report["measured"] and rows:
+        lines.append(f"This release has no measurements. {len(rows)} advisories apply to locked packages.")
+    elif not report["measured"]:
         lines.append("This release has no measurements. No conclusions can be drawn.")
     else:
         lines.append(f"{values['advisory-count']} applicable advisories, {values['match-count']} with source hints "
                      f"across {report['files_scanned']} files.")
     if report["unmeasured_packages"]:
         lines.append("Some locked packages have no measurements. Their results use the compiler version.")
+    if report["unresolved_packages"]:
+        lines.append("The release of some locked packages is unknown. Their results use the compiler version.")
+    if report["missing"]:
+        lines.append("Not measured on this release: " + ", ".join(report["missing"]))
     if report["untestable"]:
         lines.append("Unmeasurable advisories: " + ", ".join(report["untestable"]))
     if report["failing"]:

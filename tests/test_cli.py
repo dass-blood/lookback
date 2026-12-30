@@ -78,6 +78,78 @@ class Check(TempCase):
         self.assertIn("`diff` 0.0.99", err)
         self.assertEqual(lookback("check", self.dir, "--fail-on", "critical", "--hits-only", "--ignore", "LB-05233")[0], 0)
 
+    def test_locked_package_without_a_release(self):
+        # sql.migrate loses data on 0.0.25 and earlier, and nothing in the lock says which one this is.
+        self.pin("0.0.26", ', deps: [Dep { name: "sql", source: .Blood }]')
+        for ref, want in (('ref: "refs/heads/dev"', "refs/heads/dev"), ('commit: "635fdfc3"', "635fdfc3"),
+                          ('ref: "refs/tags/v0.0.27-rc1"', "refs/tags/v0.0.27-rc1"), ("", None)):
+            self.write("package.lock", (LOCK % "x").replace('"diff"', '"sql"').replace('ref: "refs/tags/vx"', ref))
+            code, got = lookback_json("check", self.dir)
+            self.assertEqual((code, got["unresolved_packages"], got["unmeasured_packages"]), (0, {"sql": want}, {}))
+            self.assertIn("Cannot tell the release of `sql` from package.lock", lookback("check", self.dir)[1])
+            code, out, err = lookback("check", self.dir, "--fail-on", "critical", "--hits-only")
+            self.assertEqual((code, out), (2, ""))
+            self.assertIn(f"cannot tell the release of `sql` ({want or 'an unknown commit'})", err)
+            args = ("check", self.dir, "--fail-on", "critical", "--hits-only", "--ignore", "LB-07622")
+            self.assertEqual(lookback(*args)[0], 0)
+        self.pin("0.0.25", ', deps: [Dep { name: "sql", source: .Blood }]')
+        row = [a for a in lookback_json("check", self.dir)[1]["advisories"] if a["id"] == "LB-07622"][0]
+        self.assertIn("locked to an unknown commit, which is not a release", row["note"])
+
+    def test_locked_package_with_the_commit_of_a_release(self):
+        self.pin("0.0.26", ', deps: [Dep { name: "sql.sqlite", source: .Blood }]')
+        dep = '  LockedDep {\n    name: "%s"\n    url: "https://github.com/anomalyco/blood"\n%s    commit: "%s"\n  }\n'
+        tag = '    ref: "refs/tags/v0.0.25"\n'
+        self.write("package.lock", "Lock {\n" + dep % ("sql", "", "abc") + dep % ("sql.sqlite", tag, "abc") + "}\n")
+        got = project.load(self.dir)
+        self.assertEqual((got.packages["sql"], got.unresolved), ("0.0.25", {}))
+        self.assertIn("LB-07622", ids(lookback_json("check", self.dir)[1]["advisories"]))
+        self.write("package.lock", "Lock {\n" + dep % ("sql", "", "def") + dep % ("sql.sqlite", tag, "abc") + "}\n")
+        self.assertEqual(project.load(self.dir).unresolved, {"sql": "def"})
+
+    def test_unmeasured_compiler_with_a_measured_package(self):
+        self.pin("0.0.99", ', deps: [Dep { name: "sql", source: .Blood }]')
+        self.write("package.lock", (LOCK % "0.0.25").replace('"diff"', '"sql"'))
+        _, got = lookback_json("check", self.dir)
+        self.assertEqual((got["measured"], ids(got["advisories"])), (False, {"LB-07622"}))
+        code, out, _ = lookback("check", self.dir)
+        self.assertEqual(code, 0)
+        self.assertIn("No measurements for this release.", out)
+        self.assertIn("1 advisories apply to locked packages, 0 with a matching pattern", out)
+        self.assertIn("LB-07622  critical", out)
+        self.assertIn("measured on the locked package release, 0.0.25", out)
+        self.write("package.lock", (LOCK % "0.0.98").replace('"diff"', '"sql"'))
+        out = lookback("check", self.dir)[1]
+        self.assertIn("No measurements for `sql` 0.0.98 from package.lock.\n", out)
+        self.assertNotIn("instead", out)
+
+    def without(self, version, *advisory_ids):
+        """The matrix with some results taken out."""
+        matrix = db.Matrix.load()
+        for advisory_id in advisory_ids:
+            del matrix.data["results"][advisory_id][version]
+        patch = mock.patch.object(db.Matrix, "load", lambda path=None: matrix)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_release_with_missing_results(self):
+        self.without("0.0.25", "LB-00917", "LB-07622")
+        self.pin("0.0.25")
+        code, got = lookback_json("check", self.dir)
+        # The project doesn't use sql.
+        self.assertEqual((code, got["missing"]), (0, ["LB-00917"]))
+        self.assertIn("Not measured: LB-00917 on 0.0.25", lookback("check", self.dir)[1])
+        for args in ((), ("--hits-only",)):
+            code, out, err = lookback("check", self.dir, "--fail-on", "critical", *args)
+            self.assertEqual((code, out), (2, ""))
+            self.assertIn("not measured: LB-00917 on 0.0.25", err)
+        args = ("check", self.dir, "--fail-on", "critical", "--hits-only", "--ignore", "LB-00917")
+        self.assertEqual(lookback(*args)[0], 0)
+        self.pin("0.0.26", ', deps: [Dep { name: "sql", source: .Blood }]')
+        self.write("package.lock", (LOCK % "0.0.25").replace('"diff"', '"sql"'))
+        self.assertEqual(lookback_json("check", self.dir)[1]["missing"], ["LB-07622"])
+        self.assertIn("LB-07622 on 0.0.25", lookback("check", self.dir, "--fail-on", "critical", "--hits-only")[2])
+
     def test_dependency_fields_in_any_order(self):
         for dep in ('source: .Blood, name: "diff"', 'source: .Git { url: "}", tag: "v1" }, name: "diff"',
                     'caps: [.Clock]\n name : "diff"'):
@@ -284,6 +356,18 @@ class Entrypoints(TempCase):
         self.assertEqual(self.run_action(LOOKBACK_VERSION="0.0.99").returncode, 0)
         self.assertIn("measured=false", (self.dir / "outputs").read_text().splitlines())
         self.assertIn("no measurements", (self.dir / "summary").read_text(encoding="utf-8"))
+
+    def test_action_says_what_it_cannot_tell(self):
+        self.write("package.blood", 'Package { name: "app", toolchain: "0.0.99", deps: [Dep { name: "sql", source: .Blood }] }')
+        self.write("package.lock", (LOCK % "0.0.25").replace('"diff"', '"sql"'))
+        self.assertEqual(self.run_action().returncode, 0)
+        summary = (self.dir / "summary").read_text(encoding="utf-8")
+        self.assertIn("This release has no measurements. 1 advisories apply to locked packages.", summary)
+        self.assertIn("LB-07622", summary)
+        self.write("package.lock", (LOCK % "x").replace('"diff"', '"sql"'))
+        self.assertEqual(self.run_action().returncode, 0)
+        self.assertIn("The release of some locked packages is unknown.", (self.dir / "summary").read_text(encoding="utf-8"))
+        self.assertEqual(self.run_action(LOOKBACK_FAIL_ON="critical", LOOKBACK_VERSION="0.0.26").returncode, 2)
 
     def test_json_is_valid_for_every_release(self):
         for version in db.Matrix.load().releases:
