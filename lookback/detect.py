@@ -4,7 +4,15 @@ These look at tokens, not types. A hit means "this resembles the repro, look at
 it". No hit means nothing was recognised, not that the code is safe.
 """
 
+import re
+from bisect import bisect_left
 from dataclasses import dataclass
+
+NUMBER = re.compile(r"(0x[0-9a-fA-F_]+|0o[0-7_]+|0b[01_]+|[0-9_]+)(?:([iu])(8|16|32|64|128))?")
+# A type goes on over a line break next to one of these.
+OPERATORS = {".", ",", "<", ">", "->", "|", "&"}
+# What a list of type arguments can have in it besides names and numbers.
+GENERIC = {"<", ">", ".", ",", "(", ")", "[", "]", ";", "->", "?"}
 
 
 @dataclass(frozen=True)
@@ -14,23 +22,38 @@ class Hit:
     note: str
 
 
-def _path_at(src, first, last):
-    """The dotted name that makes up exactly tokens[first:last], or None."""
-    words = [src.text(i) for i in range(first, last)]
-    ok = len(words) % 2 == 1 and all(
-        src.is_name(first + k) if k % 2 == 0 else word == "." for k, word in enumerate(words)
-    )
-    return words if ok else None
+def _path_from(src, i):
+    """The dotted name that starts at token i, as (words, index behind it)."""
+    if not src.is_name(i):
+        return None, i
+    end = i + 1
+    while src.text(end) == "." and src.is_name(end + 1):
+        end += 2
+    return tuple(src.text(k) for k in range(i, end)), end
 
 
-def _is_call(src, start):
-    """Whether the ( at `start` opens the arguments of a call."""
-    i = start - 1
+def _before_generics(src, i):
+    """The index before the `<..>` that ends at token i, or i if there is none."""
+    depth = 0
+    # Type arguments are short. Without a limit, a file full of > would be read over and over.
+    for k in range(i, max(i - 200, -1), -1):
+        word = src.text(k)
+        depth += {">": 1, "<": -1}.get(word, 0)
+        if depth == 0:
+            return k - 1
+        if not (src.is_name(k) or src.tokens[k].kind == "num" or word in GENERIC):
+            break
+    return i
+
+
+def _callee(src, start):
+    """The index of the last word of the function that the ( at `start` calls, or None if it is no call."""
+    called = i = _before_generics(src, start - 1) if src.text(start - 1) == ">" else start - 1
     if not src.is_name(i) or src.text(i) in ("if", "while", "match", "in", "return", "fn"):
-        return False
+        return None
     while src.text(i - 1) == "." and src.is_name(i - 2):
         i -= 2
-    return src.text(i - 1) != "fn"
+    return called if src.text(i - 1) != "fn" else None
 
 
 def _bare_question_mark(src, start, end):
@@ -49,39 +72,55 @@ def _closure_arrow(src, start):
         i += 1
     if i >= end or src.text(i) != "=>" or src.text(start - 1) == "catch":
         return None
-    # `match x { o => .. }` starts the same way.
-    line, j = src.tokens[start].line, start - 1
-    while j >= 0 and src.tokens[j].line == line and src.text(j) not in ("{", ";"):
+    # `match x { o => .. }` starts the same way, and x can go over several lines.
+    j = start - 1
+    while j >= 0 and src.text(j) not in ("{", "}", "(", "[", ";"):
         if src.text(j) == "match":
             return None
-        j -= 1
+        j = src.open.get(j, j) - 1
     return i
 
 
 def argument_changed_by_later_argument(sources):
     for src in sources:
+        # {name: [(index of the mut, the ( around it)]} for every `mut name` that is a whole argument
+        changes, parens = {}, []
+        for i, token in enumerate(src.tokens):
+            if token.text == "(" and i in src.close:
+                parens.append(i)
+            elif parens and i == src.close[parens[-1]]:
+                parens.pop()
+            elif token.text == "mut" and parens:
+                name, end = _path_from(src, i + 1)
+                if name and src.text(end) in (",", ")"):
+                    changes.setdefault(name, []).append((i, parens[-1]))
+        if not changes:
+            continue
         for start, end in src.groups("("):
-            if not _is_call(src, start):
+            if _callee(src, start) is None:
                 continue
-            args = src.split(start, end)
-            for n, (first, last) in enumerate(args):
-                name = _path_at(src, first, last)
-                if name and _nested_mut(src, args[n + 1:], name):
+            last_change = {}
+            for first, last in src.split(start, end):
+                name, behind = _path_from(src, first)
+                if behind != last or name not in changes:
+                    continue
+                if name not in last_change:
+                    last_change[name] = _last_nested(changes[name], start, end)
+                if last_change[name] > last:
                     yield Hit(src.path, src.tokens[start].line,
                               f"`{''.join(name)}` is passed, then changed by a later argument "
                               "(harmless if its type is Copy)")
                     break
 
 
-def _nested_mut(src, args, name):
-    for first, last in args:
-        depth = 0
-        for i in range(first, last):
-            depth += {"(": 1, ")": -1}.get(src.text(i), 0)
-            if depth > 0 and src.text(i) == "mut" and _path_at(src, i + 1, i + 1 + len(name)) == name:
-                if src.text(i + 1 + len(name)) in (",", ")"):
-                    return True
-    return False
+def _last_nested(changes, start, end):
+    """The last change inside a call between two parentheses that isn't an argument of the outer call, or -1."""
+    k = bisect_left(changes, (end,)) - 1
+    while k >= 0 and changes[k][0] > start:
+        if changes[k][1] != start:
+            return changes[k][0]
+        k -= 1
+    return -1
 
 
 def mut_on_if_or_match(sources):
@@ -105,16 +144,27 @@ def block_after_empty_is_body(sources):
                           "this block follows an empty `is` body and may be skipped")
 
 
+def _is_refined(src, i):
+    """Whether the type that starts at token i has a `where`, which can stand on a line of its own."""
+    first = i
+    while i < len(src.tokens):
+        word = src.text(i)
+        if word == "where":
+            return True
+        new_line = i > first and src.tokens[i].line > src.tokens[i - 1].line
+        if word in ("{", "}", ";", "=", "type") or new_line and word not in OPERATORS and src.text(i - 1) not in OPERATORS:
+            return False
+        i = src.close.get(i, i) + 1
+    return False
+
+
 def custom_compare_on_refined_type(sources):
     refined = set()
     for src in sources:
         for i, token in enumerate(src.tokens):
             if token.text == "type" and src.is_name(i + 1) and src.text(i + 2) == "=":
-                line, j = token.line, i + 3
-                while j < len(src.tokens) and src.tokens[j].line == line:
-                    if src.text(j) == "where":
-                        refined.add(src.text(i + 1))
-                    j += 1
+                if _is_refined(src, i + 3):
+                    refined.add(src.text(i + 1))
     for src in sources:
         for i, token in enumerate(src.tokens):
             if (token.text in ("Eq", "Ord") and src.text(i + 1) == "for"
@@ -158,6 +208,19 @@ def question_mark_in_inferred_closure(sources):
                       f"`{src.text(found)}?` in a closure whose return type is inferred")
 
 
+def _is_maximum(literal):
+    """Whether a number is the largest of its type. Without a suffix that is u64."""
+    m = NUMBER.fullmatch(literal)
+    if not m:
+        return False
+    try:
+        value = int(m[1].replace("_", ""), 0 if m[1][:2] in ("0x", "0o", "0b") else 10)
+    except ValueError:
+        return False
+    bits = int(m[3] or 64) - (m[2] == "i")
+    return value == 2 ** bits - 1
+
+
 def inclusive_slice(sources):
     for src in sources:
         for start, end in src.groups("["):
@@ -166,9 +229,9 @@ def inclusive_slice(sources):
             for i in range(start, end):
                 if src.text(i) != "..=":
                     continue
-                upper = [src.text(j) for j in range(i + 1, end)]
-                literal = len(upper) == 1 and src.tokens[i + 1].kind == "num"
-                if not literal and upper[-3:] != ["to_u64", "(", ")"]:
+                upper = [src.text(j) for j in range(max(i + 1, end - 3), end)]
+                literal = end == i + 2 and src.tokens[i + 1].kind == "num"
+                if _is_maximum(upper[0]) if literal else upper != ["to_u64", "(", ")"]:
                     yield Hit(src.path, src.tokens[i].line,
                               "inclusive slice; wrong only if the bound can be its type's maximum")
 
@@ -221,7 +284,8 @@ def failing_closure_to_inline(sources):
     inline -= other
     for src in sources:
         for start, end in src.groups("("):
-            if src.text(start - 1) not in inline or not _is_call(src, start):
+            callee = _callee(src, start)
+            if callee is None or src.text(callee) not in inline:
                 continue
             for block in [*range(start, end), end + 1]:
                 if src.text(block) != "{" or block not in src.close:
@@ -231,7 +295,7 @@ def failing_closure_to_inline(sources):
                 words = {src.text(i) for i in range(block, src.close[block])}
                 if words & {"fail", "?"} and "try" not in words:
                     yield Hit(src.path, src.tokens[block].line,
-                              f"closure can fail through @inline `{src.text(start - 1)}`")
+                              f"closure can fail through @inline `{src.text(callee)}`")
                     break
 
 

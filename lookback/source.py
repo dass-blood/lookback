@@ -1,4 +1,8 @@
-"""A small tokenizer for Blood source. It knows comments, strings and brackets."""
+"""A small tokenizer for Blood source. It knows comments, strings and brackets.
+
+An interpolated string "a ${x} b" becomes the tokens "" ( x ), since the
+expression in it is code like any other.
+"""
 
 import re
 from bisect import bisect_right
@@ -9,7 +13,8 @@ TOKEN = re.compile(
     r"""
       (?P<skip>\s+|//[^\n]*)
     | (?P<raw>r(?P<hash>\#*)"(?:.|\n)*?"(?P=hash))
-    | (?P<str>b?"(?:\\.|[^"\\])*")
+    | (?P<bytes>b"(?:\\.|[^"\\])*")
+    | (?P<text>"{3}(?=[ \t]*\r?\n)|")
     | (?P<char>b?'(?:\\[^\n]|[^'\\\n])[^'\n]*')
     | (?P<name>(?:r\#)?[A-Za-z_]\w*)
     | (?P<num>\d(?:\w|\.(?=\d))*)
@@ -17,6 +22,8 @@ TOKEN = re.compile(
     """,
     re.VERBOSE,
 )
+# What can end a piece of string text, by the quotes around the string. `$$` is a dollar.
+TEXT = {quote: re.compile(rf"\\.|\$\$|(?P<hole>\$\{{)|(?P<end>{quote})", re.S) for quote in ('"', '"""')}
 PAIRS = {"(": ")", "[": "]", "{": "}"}
 
 
@@ -28,19 +35,45 @@ class Token:
     start: int
 
 
+def _tokens(text):
+    """(text, kind, offset) of every token."""
+    holes = []  # for every ${ } around the current offset: the quotes of its string, and how many { are open in it
+    quotes, at = None, 0  # the quotes of the string whose text we are in
+    while at < len(text):
+        if quotes:
+            m = TEXT[quotes].search(text, at)
+            if not m:
+                return
+            at = m.end()
+            if m["hole"]:
+                holes.append([quotes, 0])
+                yield "(", "op", m.start()
+            if m["hole"] or m["end"]:
+                quotes = None
+            continue
+        m = TOKEN.match(text, at)
+        at, kind = m.end(), m.lastgroup
+        if kind == "skip":
+            continue
+        if holes and m[0] == "}" and not holes[-1][1]:
+            quotes = holes.pop()[0]
+            yield ")", "op", m.start()
+            continue
+        if holes and m[0] in ("{", "}"):
+            holes[-1][1] += 1 if m[0] == "{" else -1
+        if kind == "text":
+            quotes = m[0]
+        # String contents never look like code.
+        yield ('""', "str", m.start()) if kind in ("raw", "bytes", "text", "char") else (m[0], kind, m.start())
+
+
 class Source:
     def __init__(self, path, text):
         self.path = path
         starts = [m.end() for m in re.finditer(r"\n", text)]
-        self.tokens = []
-        for m in TOKEN.finditer(text):
-            if m.lastgroup == "skip":
-                continue
-            kind = "str" if m["raw"] or m["str"] or m["char"] else m.lastgroup
-            # String contents never look like code.
-            body = '""' if kind == "str" else m[0]
-            self.tokens.append(Token(body, kind, bisect_right(starts, m.start()) + 1, m.start()))
+        self.tokens = [Token(word, kind, bisect_right(starts, at) + 1, at) for word, kind, at in _tokens(text)]
         self.close = self._match_brackets()
+        self.open = {end: start for start, end in self.close.items()}
         self._openers = sorted(self.close)
 
     def _match_brackets(self):
