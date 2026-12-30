@@ -193,6 +193,7 @@ def cmd_diff(args, advisories, matrix):
 # verify
 
 def cmd_verify(args, advisories, matrix):
+    known = [a.id for a in advisories]
     if args.only:
         missing = set(args.only) - {a.id for a in advisories}
         if missing:
@@ -200,6 +201,8 @@ def cmd_verify(args, advisories, matrix):
         advisories = [a for a in advisories if a.id in args.only]
     skipped = [a.id for a in advisories if args.offline and a.network]
     advisories = [a for a in advisories if a.id not in skipped]
+    if args.update and not advisories:
+        raise Failure(f"--update: nothing to measure, --offline skips {', '.join(skipped)}")
     binaries = {}
     for path in args.blood or [None]:
         blood = verify.find_blood(path)
@@ -213,9 +216,18 @@ def cmd_verify(args, advisories, matrix):
             if measured_on - {info["platform"]}:
                 raise Failure(f"--update: the matrix was measured on {', '.join(sorted(measured_on))}, "
                               f"this is {info['platform']}")
-    results = verify.run_all(advisories, list(binaries), args.jobs)
+        for version, info in binaries.values():
+            left = matrix.left_from_another_binary(version, info, {a.id for a in advisories})
+            if left:
+                raise Failure(f"--update: this is not the binary Blood {version} was recorded with, and "
+                              f"{', '.join(left)} would keep the old results. Run it without --only and --offline.")
+    results = verify.run_all(advisories, {blood: version for blood, (version, _) in binaries.items()}, args.jobs)
+    if args.update:
+        for blood, (version, _) in binaries.items():
+            if version not in matrix.data["releases"] and all(r[0] == "untestable" for r in results[blood].values()):
+                raise Failure(f"--update: no repro gave an answer on Blood {version}, so it was not recorded")
 
-    reports, mismatches = [], 0
+    reports, mismatches, lost = [], 0, {}
     for blood, (version, info) in sorted(binaries.items(), key=lambda b: db.version_key(b[1][0])):
         recorded = matrix.data["releases"].get(version)
         warning = None
@@ -223,6 +235,9 @@ def cmd_verify(args, advisories, matrix):
             warning = f"recorded on {recorded['platform']}, running on {info['platform']}"
         elif recorded and recorded["binary_sha256"] != info["binary_sha256"]:
             warning = "not the binary the matrix was recorded with"
+        gone = matrix.newly_untestable(version, results[blood])
+        if gone:
+            lost[version] = gone
         rows = []
         for a in advisories:
             outcome, evidence = results[blood][a.id]
@@ -239,10 +254,12 @@ def cmd_verify(args, advisories, matrix):
         for blood, (version, info) in binaries.items():
             matrix.record(version, {**info, "measured": today}, results[blood])
         matrix.save(args.matrix)
+    incomplete = {version: matrix.missing(known, version) for version, _ in binaries.values()} if args.update else {}
+    incomplete = {version: found for version, found in incomplete.items() if found}
 
     if args.json:
         _emit({"reports": reports, "skipped": skipped, "mismatches": mismatches,
-               "updated": args.update})
+               "newly_untestable": lost, "incomplete": incomplete, "updated": args.update})
     else:
         for report in reports:
             rows = report["results"]
@@ -250,7 +267,8 @@ def cmd_verify(args, advisories, matrix):
             if report["warning"]:
                 print(f"  note: {report['warning']}")
             for r in rows:
-                mark = {"match": " ", "new": "+", "mismatch": "!"}[r["verdict"]]
+                gone = r["id"] in lost.get(report["version"], [])
+                mark = "!" if gone else {"match": " ", "new": "+", "mismatch": "!"}[r["verdict"]]
                 was = f"  (recorded: {r['recorded']})" if r["verdict"] == "mismatch" else ""
                 print(f"{mark} {r['id']}  {r['outcome']:<10}  {r['evidence']}{was}")
             counts = {v: sum(r["verdict"] == v for r in rows) for v in ("match", "new", "mismatch")}
@@ -259,7 +277,11 @@ def cmd_verify(args, advisories, matrix):
             print(f"skipped (need network): {', '.join(skipped)}")
         if args.update:
             print(f"wrote {args.matrix}")
-    return FOUND if mismatches and not args.update else OK
+        for version, found in incomplete.items():
+            print(f"Blood {version} still has no result for {', '.join(found)}")
+        for version, found in lost.items():
+            print(f"newly untestable on Blood {version}: {', '.join(found)}")
+    return FOUND if lost or mismatches and not args.update else OK
 
 
 # list

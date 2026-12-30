@@ -10,14 +10,14 @@ fn rebuild() -> sql.Migration {
 }
 
 test "control: three child rows after the first migration" {
-    provide { std.sys.Clock.Fixed, sql.sqlite.Memory } {
+    provide { std.sys.Clock.Fixed, std.sys.Random.Fixed, sql.sqlite.Memory } {
         let _ = sql.migrate([setup()])?
         assert sql.scalar<i64>("SELECT count(*) FROM child", [])? == 3i64
     }
 }
 
 test "bug: a table rebuild keeps the child rows" {
-    provide { std.sys.Clock.Fixed, sql.sqlite.Memory } {
+    provide { std.sys.Clock.Fixed, std.sys.Random.Fixed, sql.sqlite.Memory } {
         let _ = sql.migrate([setup(), rebuild()])?
         assert sql.scalar<i64>("SELECT count(*) FROM child", [])? == 3i64
     }

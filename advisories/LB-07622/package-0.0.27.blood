@@ -1,0 +1,11 @@
+// From 0.0.27 on, a grant has to name its source and bsqlite seeds SQL random().
+// Earlier releases refuse `source` here.
+Package {
+    name: "repro"
+    version: "0.1.0"
+    deps: [
+        Dep { name: "sql", source: .Blood, caps: [.Clock] }
+        Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Random, .Stdio] }
+    ]
+    grants: [Grant { via: ["sql.sqlite", "bsqlite"], source: .Blood, caps: [.Clock, .Fs, .Random, .Stdio] }]
+}

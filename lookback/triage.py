@@ -256,12 +256,13 @@ def _find_packages(api, code, title):
     return sorted(found, key=lambda name: not tag or name != tag[1].split(".")[0])
 
 
-def _manifest(packages, advisories):
+def _manifests(packages, advisories):
+    """{file name: text} of the manifests for a repro that uses these packages."""
     for a in advisories:
         if [a.package] == packages:
-            return (a.directory / "package.blood").read_text(encoding="utf-8")
+            return {p.name: p.read_text(encoding="utf-8") for p in sorted(a.directory.glob("package*.blood"))}
     deps = "".join(f'        Dep {{ name: "{name}", source: .Blood }}\n' for name in packages)
-    return f'Package {{\n    name: "repro"\n    deps: [\n{deps}    ]\n}}\n'
+    return {"package.blood": f'Package {{\n    name: "repro"\n    deps: [\n{deps}    ]\n}}\n'}
 
 
 def _name_test(match):
@@ -345,7 +346,7 @@ def cmd_scaffold(args):
         "repro.blood": make_repro(issue["html_url"], code),
     }
     if packages:
-        files["package.blood"] = _manifest(packages, db.load(args.root) if tracked(args.root) else [])
+        files |= _manifests(packages, db.load(args.root) if tracked(args.root) else [])
 
     with tempfile.TemporaryDirectory(prefix="lookback-") as temp:
         draft = Path(temp, folder.name)
@@ -358,13 +359,14 @@ def cmd_scaffold(args):
                 print(f"--- {folder / name}\n{text}")
         else:
             shutil.copytree(draft, folder, dirs_exist_ok=True)
-            if not packages:
-                (folder / "package.blood").unlink(missing_ok=True)
+            for old in folder.glob("package*.blood"):
+                if old.name not in files:
+                    old.unlink()
             for name in files:
                 print(f"wrote {folder / name}")
         if blood:
             version, _ = verify.release_info(blood)
-            outcome, evidence = verify.run_repro(advisory, blood)
+            outcome, evidence = verify.run_repro(advisory, blood, version)
             print(f"Blood {version}: {outcome}, {evidence}")
     if not args.dry_run:
         print(f"Next: edit the TODOs, then `lookback verify --only {folder.name} --update` with each release.")

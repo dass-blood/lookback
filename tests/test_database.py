@@ -72,6 +72,13 @@ class Database(unittest.TestCase):
             self.assertEqual(bool(a.package), (a.directory / "package.blood").is_file(), a.id)
             self.assertEqual(bool(a.package), a.network, a.id)
 
+    def test_manifest_by_release(self):
+        a = {a.id: a for a in self.advisories}
+        names = [a["LB-07622"].manifest(v).name for v in ("0.0.19", "0.0.26", "0.0.27", "0.0.100", "1.0.0")]
+        self.assertEqual(names, ["package.blood"] * 2 + ["package-0.0.27.blood"] * 3)
+        self.assertEqual(a["LB-05233"].manifest("0.0.27").name, "package.blood")
+        self.assertIsNone(a["LB-00917"].manifest("0.0.27"))
+
     def test_detector_flag_matches_the_code(self):
         self.assertEqual({a.id for a in self.advisories if a.detector}, set(detect.DETECTORS))
 
@@ -106,6 +113,11 @@ class Validation(TempCase):
     def test_wrong_issue_for_id(self):
         self.assert_refused(lambda t: t.replace("issue = 917", "issue = 918"), "issue number")
 
+    def test_manifest_names(self):
+        (self.copy(lambda t: t) / "LB-00917/package-next.blood").write_text("")
+        with self.assertRaisesRegex(db.DatabaseError, "package-next.blood does not name a release; package.blood is missing"):
+            db.load(self.dir)
+
     def test_empty_database(self):
         with self.assertRaisesRegex(db.DatabaseError, "no advisories"):
             db.load(self.dir)
@@ -131,6 +143,28 @@ class MatrixLabels(unittest.TestCase):
         self.assertEqual(got, ["unaffected", "affected", "fixed", "untestable"])
         self.assertEqual(m.fixed_in("X", "0.0.9"), "0.0.10")
         self.assertIsNone(m.fixed_in("X", "0.0.11"))
+
+    def test_nothing_to_record(self):
+        m = db.Matrix()
+        with self.assertRaisesRegex(db.DatabaseError, "no results"):
+            m.record("0.0.10", {}, {})
+        self.assertEqual(m.releases, [])
+
+    def test_results_of_two_binaries_do_not_mix(self):
+        m = db.Matrix()
+        m.record("0.0.10", {"binary_sha256": "a"}, {"X": ("ok", "e"), "Y": ("ok", "e")})
+        with self.assertRaisesRegex(db.DatabaseError, "Y would keep results from another binary"):
+            m.record("0.0.10", {"binary_sha256": "b"}, {"X": ("affected", "e")})
+        self.assertEqual((m.data["releases"]["0.0.10"], m.status("X", "0.0.10")), ({"binary_sha256": "a"}, "unaffected"))
+        m.record("0.0.10", {"binary_sha256": "a"}, {"X": ("affected", "e")})
+        m.record("0.0.10", {"binary_sha256": "b"}, {"X": ("ok", "e"), "Y": ("ok", "e")})
+        self.assertEqual(m.data["releases"]["0.0.10"], {"binary_sha256": "b"})
+
+    def test_missing(self):
+        m = db.Matrix()
+        m.record("0.0.10", {}, {"X": ("untestable", "e")})
+        self.assertEqual(m.missing(["X", "Y"], "0.0.10"), ["Y"])
+        self.assertEqual(m.missing(["X", "Y"], "0.0.11"), ["X", "Y"])
 
 
 if __name__ == "__main__":

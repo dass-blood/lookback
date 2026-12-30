@@ -17,6 +17,7 @@ CLASSES = ("miscompile", "data-loss", "sim", "regression")
 SEVERITIES = ("low", "medium", "high", "critical")
 STATUSES = ("affected", "fixed", "unaffected", "untestable")
 UPSTREAM = "https://github.com/anomalyco/blood"
+VERSION = re.compile(r"\d+\.\d+\.\d+", re.ASCII)
 
 REQUIRED = {
     "id": str, "title": str, "class": str, "severity": str, "issue": int,
@@ -57,6 +58,18 @@ class Advisory:
     def repro(self):
         return self.directory / "repro.blood"
 
+    def manifest(self, version):
+        """The package.blood for a release, or None if the repro has no manifest of its own.
+
+        package-X.Y.Z.blood replaces it from that release on, for when the format changes.
+        """
+        chosen = [(version_key(since), path) for since, path in _manifests(self.directory).items()
+                  if version_key(since) <= version_key(version)]
+        if chosen:
+            return max(chosen)[1]
+        path = self.directory / "package.blood"
+        return path if path.is_file() else None
+
     def as_json(self):
         return {
             "id": self.id, "title": self.title, "class": self.cls,
@@ -65,6 +78,11 @@ class Advisory:
             "package": self.package, "summary": self.summary,
             "workaround": self.workaround,
         }
+
+
+def _manifests(folder):
+    """{release: path} of every package-X.Y.Z.blood in an advisory."""
+    return {p.name[len("package-"):-len(".blood")]: p for p in folder.glob("package-*.blood")}
 
 
 def _parse(path):
@@ -97,6 +115,12 @@ def _parse(path):
         problems.append("id must be LB- and the issue number in five digits")
     if not (path.parent / "repro.blood").is_file():
         problems.append("repro.blood is missing")
+    manifests = _manifests(path.parent)
+    for since, manifest in sorted(manifests.items()):
+        if not VERSION.fullmatch(since):
+            problems.append(f"{manifest.name} does not name a release")
+    if manifests and not (path.parent / "package.blood").is_file():
+        problems.append("package.blood is missing")
     if problems:
         raise DatabaseError(f"{path}: " + "; ".join(problems))
     return Advisory(
@@ -119,7 +143,7 @@ def load(root=ROOT):
 
 
 def version_key(version):
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+    if not VERSION.fullmatch(version):
         raise ValueError(f"not a release version: {version}")
     return tuple(int(n) for n in version.split("."))
 
@@ -162,7 +186,34 @@ class Matrix:
                     return other
         return None
 
+    def missing(self, advisory_ids, version):
+        """The advisories that have no result on `version`."""
+        return [i for i in advisory_ids if self.entry(i, version) is None]
+
+    def newly_untestable(self, version, outcomes):
+        """The advisories that gave no answer on `version` although they did there or on the release before."""
+        lost = []
+        for advisory_id, (outcome, _) in outcomes.items():
+            row = self.data["results"].get(advisory_id, {})
+            earlier = [v for v in row if version_key(v) <= version_key(version)]
+            if outcome == "untestable" and earlier:
+                if row[max(earlier, key=version_key)]["status"] != "untestable":
+                    lost.append(advisory_id)
+        return sorted(lost)
+
+    def left_from_another_binary(self, version, release, advisory_ids):
+        """The results on `version` that come from another binary and that `advisory_ids` doesn't replace."""
+        recorded = self.data["releases"].get(version)
+        if not recorded or recorded.get("binary_sha256") == release.get("binary_sha256"):
+            return []
+        return sorted(i for i, row in self.data["results"].items() if version in row and i not in advisory_ids)
+
     def record(self, version, release, outcomes):
+        if not outcomes:
+            raise DatabaseError(f"no results to record for Blood {version}")
+        left = self.left_from_another_binary(version, release, outcomes)
+        if left:
+            raise DatabaseError(f"Blood {version}: {', '.join(left)} would keep results from another binary")
         self.data["releases"][version] = release
         for advisory_id, (outcome, evidence) in outcomes.items():
             row = self.data["results"].setdefault(advisory_id, {})
