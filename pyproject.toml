@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "lookback"
+name = "blood-lookback"
 dynamic = ["version"]
 description = "Known bugs in Blood releases, measured, and a CLI that tells you which ones apply to yours."
 readme = "README.md"
@@ -47,7 +47,7 @@ packages = ["lookback"]
 advisories = "lookback/advisories"
 
 [tool.hatch.build.targets.sdist]
-exclude = ["/.github", "/assets", "/site", "/skills"]
+exclude = ["/.github", "/assets", "/site", "/skills", "/.blood-scanner-baseline.toml"]
 
 [tool.ruff]
 target-version = "py311"
